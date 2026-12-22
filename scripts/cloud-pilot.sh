@@ -14,8 +14,8 @@ mode=${1:-run}
 case "$mode" in
   logs) exec gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="wn3pg-pilot"' --project="$project" --limit=35 --format='value(timestamp,textPayload)' ;;
   status) exec gcloud run jobs executions list --job="$job" "${flags[@]}" --limit=5 ;;
-  run|results) ;;
-  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|status|logs|results]' >&2; exit 2 ;;
+  run|cloud-build|results) ;;
+  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results]' >&2; exit 2 ;;
 esac
 echo "Checking $project and private storage in $region"
 number=$(gcloud projects describe "$project" --format='value(projectNumber)')
@@ -57,13 +57,24 @@ fi
 tag=$(find "$tmp/build" -type f -print0 | sort -z | xargs -0 cat | sha256sum | cut -c1-16)
 image="$registry/$project/ridgecast-wn3/wn3pg-pilot:$tag"
 if ! gcloud artifacts docker images describe "$image" --project="$project" >/dev/null 2>&1; then
-  echo "Building the pilot image in Cloud Shell"
-  docker info >/dev/null
-  mkdir "$tmp/docker"
-  export DOCKER_CONFIG="$tmp/docker"
-  gcloud auth configure-docker "$registry" --quiet
-  docker build --platform linux/amd64 -t "$image" "$tmp/build"
-  docker push "$image"
+  if [[ "$mode" == cloud-build ]]; then
+    echo "Using Cloud Build in $region for the pilot image"
+    gcloud services enable cloudbuild.googleapis.com --project="$project"
+    gcloud builds submit "$tmp/build" "${flags[@]}" --tag="$image" --timeout=600s
+  else
+    echo "Building the pilot image in Cloud Shell"
+    docker info >/dev/null
+    mkdir "$tmp/docker"
+    export DOCKER_CONFIG="$tmp/docker"
+    gcloud auth configure-docker "$registry" --quiet
+    docker build --platform linux/amd64 -t "$image" "$tmp/build"
+    if ! docker push "$image"; then
+      echo "Push failed. To build remotely, run bash scripts/cloud-pilot.sh cloud-build" >&2
+      exit 1
+    fi
+  fi
+else
+  echo "Reusing the existing pilot image"
 fi
 for day in 2026-{01-15,03-15,05-15,10-15,12-06}; do
   for lead in 0 1 3 7; do

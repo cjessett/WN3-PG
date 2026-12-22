@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Exercise the public deployment entry point without Google credentials or Docker.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/bin" "$tmp/repo"
+cp -r scripts cloud requirements-history.txt wn3pg "$tmp/repo/"
+cd "$tmp/repo"
+echo 'echo results' >scripts/history.sh
+export LOG="$tmp/log" PATH="$tmp/bin:$PATH"
+cat >"$tmp/bin/docker" <<'EOF'
+#!/bin/bash
+echo docker >>"$LOG"
+exit 99
+EOF
+cat >"$tmp/bin/gcloud" <<'EOF'
+#!/bin/bash
+set -eu
+echo "$*" >>"$LOG"
+case "$*" in
+  'projects describe'*) echo 123 ;;
+  'storage buckets describe'*) echo '{"projectNumber":"123","location":"US-EAST1","iamConfiguration":{"publicAccessPrevention":"enforced","uniformBucketLevelAccess":{"enabled":true}}}' ;;
+  'run jobs describe'*) echo '{"spec":{"template":{"spec":{"template":{"spec":{"serviceAccountName":"ridgecast-wn3@wn3-forecast-518402.iam.gserviceaccount.com","containers":[{"env":[{"name":"WN_USER_GRANT"}]}]}}}}}}' ;;
+  'artifacts docker images describe'*) exit "$IMAGE_MISSING" ;;
+  'services enable cloudbuild.googleapis.com'*) ;;
+  'builds submit '*)
+    test -f "$3/Dockerfile" && test -f "$3/wn3pg/pilot.py" || exit 3
+    test ! -e "$3/data"
+    exit "$BUILD_CODE" ;;
+  'run jobs deploy wn3pg-pilot '*|'run jobs execute wn3pg-pilot '*|'storage rsync '*) ;;
+  *) exit 4 ;;
+esac
+EOF
+chmod +x "$tmp/bin/"*
+export IMAGE_MISSING=1 BUILD_CODE=0
+bash scripts/cloud-pilot.sh cloud-build
+grep -q '^builds submit .*--region=us-east1 .*--tag=us-east1-docker.pkg.dev/.*--timeout=600s' "$LOG"
+grep -q '^run jobs execute wn3pg-pilot ' "$LOG"
+if grep -q '^docker' "$LOG"; then exit 1; fi
+: > "$LOG"
+BUILD_CODE=2
+if bash scripts/cloud-pilot.sh cloud-build; then exit 1; fi
+if grep -Eq '^run jobs (deploy|execute)' "$LOG"; then exit 1; fi
+: > "$LOG"
+IMAGE_MISSING=0
+bash scripts/cloud-pilot.sh cloud-build
+if grep -Eq '^(services enable|builds submit|docker)' "$LOG"; then exit 1; fi
+grep -q '^run jobs execute wn3pg-pilot ' "$LOG"
+echo "Cloud Build success, failure and cache-hit paths passed."

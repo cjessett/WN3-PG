@@ -8,6 +8,8 @@ git pull --ff-only
 bash scripts/cloud-pilot.sh
 ```
 
+If Docker cannot reach Artifact Registry, run `bash scripts/cloud-pilot.sh cloud-build` instead. If the tagged image is missing, this mode enables the Cloud Build API in the pilot project and submits only the staged source directory to Cloud Build in us-east1. It skips local Docker entirely. The build has a ten-minute limit. Build minutes and storage for source staging, logs and images can incur charges. This mode does not change IAM. A failed build stops before job deployment. A successful build continues directly to the pilot execution.
+
 Keep Cloud Shell open for the build, upload and job submission. The script waits for execution, downloads the cache and prints the comparison. Once Cloud Run accepts the job it runs independently. If the shell disconnects after submission, check the existing execution before starting another one.
 
 ```bash
