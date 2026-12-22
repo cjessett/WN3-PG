@@ -1,0 +1,15 @@
+{
+  "source": "https://github.com/cjessett/xc-forecaster/blob/8d9de19cadab51cbed7eeb1d8f39f35c4178f304/hrrr/2026/01.json.gz",
+  "date": "2026-01-15",
+  "hour": 11,
+  "features": {
+    "wind_850_mps": 6.964678676557304,
+    "along_850_mps": -6.937835932496047,
+    "cross_850_mps": 0.610885947995782,
+    "wind_700_mps": 10.297077088079599,
+    "along_700_mps": -9.89949582072156,
+    "cross_700_mps": -2.833686477606543,
+    "lapse_850_700_c_km": 6.806584372127637,
+    "shear_850_700_mps_km": 2.8224785729897017
+  }
+}

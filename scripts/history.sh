@@ -12,4 +12,9 @@ if [[ ! -x "$venv/bin/python" ]]; then
 fi
 "$venv/bin/python" -m pip install --disable-pip-version-check -q -r requirements-history.txt
 echo "Starting WeatherNext extractor"
+if [[ "${1:-}" == pilot ]]; then
+  shift
+  umask 077
+  exec "$venv/bin/python" -u -m wn3pg.pilot "$@"
+fi
 exec "$venv/bin/python" -u -m wn3pg.history "$@"
