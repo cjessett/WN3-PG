@@ -35,3 +35,24 @@ Compare 11 AM Pacific on January 15, March 15, May 15 and October 15 of 2026 wit
 Run the same command again. A completed date and lead JSON is reused. Starting with the field cache update, each successful weather field is saved atomically in the adjacent ignored .fields directory. The point, initialization, axes, dimensions and data type must match before reuse. Older interrupted runs have no partial field files. Individual field timeouts get up to two application retries with reduced concurrency. Other failures, including permission errors, still surface immediately. A five-minute watchdog ends a stuck field attempt. Requester Pays charges may apply to repeated reads.
 
 During startup the reader opens the store without automatic index creation, then loads the required coordinates separately. Store opens, individual coordinates and cycle status reads each have their own progress and timeout retries. A coordinate retry keeps the earlier coordinates in memory. A new process reads the coordinates again, but reuses saved fields and completed dates. If startup repeatedly fails, report the last named stage and final error. You can still print partial results offline with `python3 -m wn3pg.pilot` in the history virtual environment.
+
+## First completed comparison
+
+All 20 date and lead pairs were available. The four matched calendar dates exclude December 6. Values below are from the first Cloud Shell report. Bias is signed WN3 minus HRRR speed. Wind vector error is mean Euclidean distance between vectors. Wind units are m/s, lapse rate is °C/km and shear is (m/s)/km.
+
+| Days ahead | 700 speed bias | 850 vector error | 700 vector error | Lapse MAE | Shear MAE |
+|---|---:|---:|---:|---:|---:|
+| 0 | −1.292 | 1.503 | 1.372 | 0.499 | 0.833 |
+| 1 | −0.913 | 1.968 | 1.570 | 0.257 | 0.975 |
+| 3 | −2.231 | 1.955 | 2.842 | 0.248 | 0.734 |
+| 7 | −3.775 | 3.637 | 4.925 | 0.689 | 1.338 |
+
+At seven days all four calendar cases had weaker 700 hPa winds than the analysis. December 6 was stronger by 1.264 m/s and its shear was lower by 2.619 (m/s)/km. Avoid fitting a correction to these dates. The four comparison dates represent four weather cases, even though each was evaluated at four leads. The HRRR analysis is a model reference. Actual XC prediction requires held-out flight outcomes.
+
+With the completed files in data/wn3, run the following locally in the Cloud Shell checkout. No further weather reads are needed.
+
+```bash
+~/.cache/wn3pg-history/bin/python -m wn3pg.wind_audit
+```
+
+The diagnostic interpolates each member's u and v to the same valid time and checks that their mean vector reproduces the cached speed. It then compares speed of the mean vector with mean speed across members. The second minus the first is the cancellation column. Both errors are relative to the same HRRR speed. Both MAE columns measure scalar speed errors and differ from the vector errors in the table above. Keep the mean components for directional features even if another summary better estimates speed.
