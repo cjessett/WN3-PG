@@ -8,7 +8,7 @@ This plan outlines a **two-stage hybrid architecture** designed for the Santa Ba
 
 At inference time, all models receive **only weather features, site metadata, and calendar context** (zero flight-log leakage). Forecasts blend **WeatherNext 3** (long-range, frequent updates) with **HRRR / RRFS (3 km)** (short-range 0–48h terrain and marine-layer resolution).
 
-* **Stage 1 (Broad Metadata Models — 2,000+ rows):** Predicts flyability, flight type, XC distance ranges, and launch timing.
+* **Stage 1 (Broad Metadata Models — 2,000+ rows):** Predicts flyability, flight type, XC distance ranges, and launch timing. [flight metadata](https://github.com/cjessett/ridgecast/tree/data)
 * **Stage 2 (IGC Calibration Layer — \~100 rows):** Applies regularized residual correction to translate weather-derived thermal/ceiling proxies into physical units (altitude in meters/feet, climb rate in m/s).
 
 ---
