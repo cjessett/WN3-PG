@@ -1,10 +1,11 @@
 from datetime import UTC, date, datetime
 import unittest
+from unittest.mock import patch
 import json
 import numpy as np
 import xarray as xr
 
-from wn3pg.history import AIR, SURFACE, extract, plan
+from wn3pg.history import AIR, SURFACE, MissingWeather, extract, plan, load_field
 from wn3pg.harmonize import pressure_features
 
 NOW = datetime(2026, 12, 22, tzinfo=UTC)
@@ -55,10 +56,34 @@ class HistoryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan(NOW.date(), 0, NOW)
 
+    def test_missing_surface(self):
+        bad = fixture()
+        bad[SURFACE[0]].values[:, 6, ...] = np.nan
+        with self.assertRaises(MissingWeather) as caught:
+            extract(bad, fixture(True), DAY, 0, NOW)
+        message = str(caught.exception)
+        self.assertIn("surface temperature_2m_mean", message)
+        self.assertIn("lead_hours=[7]", message)
+        self.assertIn("2026-12-06T11:00:00-08:00", message)
+
+    def test_transient_gap(self):
+        calls = []
+
+        def read(array, *args):
+            calls.append(array.name)
+            if len(calls) == 1:
+                return np.full(array.shape, np.nan)
+            return load_field(array, *args)
+
+        with patch("wn3pg.history.load_field", side_effect=read):
+            result = extract(fixture(), fixture(True), DAY, 0, NOW)
+        self.assertEqual(calls, [SURFACE[0], *SURFACE, *AIR])
+        json.dumps(result, allow_nan=False)
+
     def test_missing_data(self):
         bad = fixture(True)
         bad.temperature.values[:, 5, ...] = np.nan
-        with self.assertRaises(ValueError):
+        with self.assertRaises(MissingWeather):
             extract(fixture(), bad, DAY, 0, NOW)
         bad = fixture()
         bad.is_processed.values[:] = 0

@@ -60,3 +60,22 @@ class BatchTests(unittest.TestCase):
         for limit in (200, 500):
             self.assertEqual(b.run(self.bucket, limit)["saved"], limit)
         self.assertEqual(extract.call_count, 700)
+
+    @patch.object(b, "store")
+    @patch.object(b, "extract")
+    def test_missing_weather(self, extract, store):
+        gap = b.MissingWeather("surface field unavailable")
+        extract.side_effect = [gap] + [{} for _ in range(19)]
+        result = b.run(self.bucket)
+        name = next(b.targets())[0]
+        self.assertEqual(result["saved"], 19)
+        self.assertEqual(result["unavailable_reasons"], {name: str(gap)})
+        self.assertNotIn(b.PREFIX + name, self.names)
+        self.assertIn(b.PREFIX + name + ".missing", self.names)
+        extract.side_effect = gap
+        with self.assertRaisesRegex(RuntimeError, "Five consecutive"):
+            b.run(self.bucket)
+        self.assertEqual(len(self.names), 24)
+        extract.side_effect = ValueError("Expected 64 members")
+        with self.assertRaisesRegex(ValueError, "Expected 64"):
+            b.run(self.bucket)

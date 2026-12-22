@@ -155,6 +155,10 @@ class UnavailableCycle(ValueError):
     """The archive has no complete run at this initialization."""
 
 
+class MissingWeather(UnavailableCycle):
+    """A required grid value is nonfinite on two reads."""
+
+
 def select(ds, init, fields, steps, upper=False, checkpoint=None):
     kind = "ensemble" if upper else "surface"
     stamp = np.datetime64(init.replace(tzinfo=None), "s")
@@ -176,9 +180,21 @@ def select(ds, init, fields, steps, upper=False, checkpoint=None):
     data = cell[fields].sel(**coords)
     for field in fields:
         values = load_field(data[field], f"{kind} field {field}", stage, checkpoint)
+        if not np.isfinite(values).all():
+            # load() materializes the selection. Reselect from the lazy source.
+            values = load_field(cell[field].sel(**coords), f"reread {kind} {field}", stage)
+            invalid = ~np.isfinite(values)
+            if invalid.any():
+                axis = data[field].get_axis_num("lead_time")
+                indices = np.unique(np.nonzero(invalid)[axis])
+                hours = [int(steps[i]) for i in indices]
+                valid = [(init + timedelta(hours=h)).astimezone(PACIFIC).isoformat()
+                         for h in hours]
+                raise MissingWeather(
+                    f"{kind} {field} init={init.isoformat()} lead_hours={hours} "
+                    f"valid_pacific={valid} invalid={invalid.sum()}/{values.size}"
+                )
         data[field] = (data[field].dims, values)
-    if not all(np.isfinite(data[k].values).all() for k in fields):
-        raise ValueError("Missing weather in selected grid cell")
     return data
 
 

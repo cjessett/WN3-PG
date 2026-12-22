@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 from time import monotonic
 
 from . import cloud_cache
-from .history import UnavailableCycle, extract, store
+from .history import MissingWeather, UnavailableCycle, extract, store
 
 PREFIX = "wn3pg/history-v1/"
 LIMITS = (20, 200, 500)
@@ -40,18 +40,26 @@ def run(bucket, limit=20):
     print(f"Backfill {len(batch)} selected from {len(pending)} pending", flush=True)
     saved = size = 0
     missing = []
+    reasons = {}
+    streak = 0
     if batch:
         surface, air = store(False), store(True)
     for name, day, offset in batch:
+        print(f"Backfill reading {name}", flush=True)
         try:
             record = extract(surface, air, day, offset, datetime.now(UTC))
         except UnavailableCycle as error:
+            streak = streak + 1 if isinstance(error, MissingWeather) else 0
+            if streak >= 5:
+                raise RuntimeError(f"Five consecutive invalid samples at {name}") from error
+            reasons[name] = str(error)
             bucket.blob(PREFIX + name + ".missing").upload_from_string(
                 str(error), if_generation_match=0
             )
             missing.append(name)
-            print(f"Backfill unavailable {name}", flush=True)
+            print(f"Backfill unavailable {name} {error}", flush=True)
             continue
+        streak = 0
         record["retrieved_utc"] = datetime.now(UTC).isoformat()
         data = json.dumps(record, allow_nan=False, separators=(",", ":")).encode()
         bucket.blob(PREFIX + name).upload_from_string(
@@ -64,6 +72,7 @@ def run(bucket, limit=20):
         "attempted": len(batch),
         "saved": saved,
         "unavailable": missing,
+        "unavailable_reasons": reasons,
         "remaining": len(pending) - len(batch),
         "output_bytes": size,
         "elapsed_seconds": round(monotonic() - started, 1),
