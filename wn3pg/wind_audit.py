@@ -5,28 +5,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .ensemble import speeds
 from .pilot import CASE, CONTROL, OFFSETS, errors
-
-
-def speeds(native, lead, level):
-    """Interpolate component pairs for each member before taking its speed."""
-    levels, steps = native["levels_hpa"], native["leads"]
-    lo = lead // 6 * 6
-    hi = lo + 6 if lead != lo else lo
-    uv = []
-    for component in ("u_component_of_wind", "v_component_of_wind"):
-        a = np.asarray(native["fields"][component], dtype=float)
-        if a.shape != (len(steps), len(levels), 64):
-            raise ValueError("Expected 64 members at each lead and pressure level")
-        x = a[:, levels.index(level), :]
-        v = x[steps.index(lo)] + (lead - lo) / 6 * (
-            x[steps.index(hi)] - x[steps.index(lo)]
-        )
-        if not np.isfinite(v).all():
-            raise ValueError("Incomplete member winds")
-        uv.append(v)
-    u, v = uv
-    return float(np.hypot(u.mean(), v.mean())), float(np.hypot(u, v).mean())
 
 
 def audit(data, day, offset):

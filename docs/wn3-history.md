@@ -56,3 +56,16 @@ With the completed files in data/wn3, run the following locally in the Cloud She
 ```
 
 The diagnostic interpolates each member's u and v to the same valid time and checks that their mean vector reproduces the cached speed. It then compares speed of the mean vector with mean speed across members. The second minus the first is the cancellation column. Both errors are relative to the same HRRR speed. Both MAE columns measure scalar speed errors and differ from the vector errors in the table above. Keep the mean components for directional features even if another summary better estimates speed.
+
+## Wind representation decision
+
+At seven days the four calendar dates gave the following scalar speed errors against the 11 AM HRRR analysis. All values are m/s. December 6 remains a separate case.
+
+| hPa | Calendar MAE, vector speed | Calendar MAE, member mean | Dec 6 absolute error, vector speed | Dec 6 absolute error, member mean |
+|---|---:|---:|---:|---:|
+| 850 | 3.355 | 2.296 | 0.978 | 3.505 |
+| 700 | 3.775 | 2.595 | 1.264 | 4.946 |
+
+The mean speed offset from cancellation on calendar dates was 1.263 at 850 and 1.783 at 700. Residual signed differences remained −2.092 and −1.992. On December 6 cancellation was unusually large, 4.484 and 3.682 respectively. Keep both representations available for evaluation. Test a small number of alternatives in separate chronological folds by lead. Do not add every derived feature to the same fit. Cancellation is the difference of two existing features.
+
+Run `~/.cache/wn3pg-history/bin/python -m wn3pg.ensemble` in the checkout to write data/wind-features.jsonl from local historical caches. No cloud access is used. Each row covers one valid hour at 11, 12 or 15 Pacific. All rows for one target day belong in the same split. The agreement ratio is speed of the ensemble mean vector divided by mean member speed. It is one for aligned nonzero winds, zero for exact cancellation, and missing for all-calm winds. Member quantiles describe forecast spread. They are not calibrated confidence intervals. The existing live profile export contains only mean components. Compute these additional statistics before averaging members for any live model that needs them.
