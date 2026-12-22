@@ -1,0 +1,67 @@
+from datetime import UTC, date, datetime
+import unittest
+import json
+import numpy as np
+import xarray as xr
+
+from wn3pg.history import AIR, SURFACE, extract, plan
+from wn3pg.harmonize import pressure_features
+
+NOW = datetime(2026, 12, 22, tzinfo=UTC)
+DAY = date(2026, 12, 6)
+
+
+def fixture(air=False):
+    coords = dict(
+        init_time=[np.datetime64("2026-12-06T12:00")],
+        lead_time=np.arange(1, 13).astype("timedelta64[h]"),
+        lat=[34.5],
+        lon=[240.25],
+    )
+    if air:
+        coords.update(level=[850, 700], sample=np.arange(64))
+    shape = tuple(len(x) for x in coords.values())
+    fields = {k: (tuple(coords), np.ones(shape)) for k in (AIR if air else SURFACE)}
+    ds = xr.Dataset(fields, coords=coords)
+    ds["is_processed"] = ("init_time", [1])
+    ds["max_lead_hours"] = ("init_time", np.array([360], dtype="timedelta64[h]"))
+    if air:
+        ds.geopotential.values[..., 0, :] = 1500 * 9.80665
+        ds.geopotential.values[..., 1, :] = 3000 * 9.80665
+        ds.temperature.values[..., 0, :] = 290
+        ds.temperature.values[..., 1, :] = 281
+        ds.u_component_of_wind.values[:, 5, ...] = 3
+        ds.u_component_of_wind.values[:, 11, ...] = 9
+    return ds
+
+
+class HistoryTests(unittest.TestCase):
+    def test_grid_and_pressure(self):
+        data = extract(fixture(), fixture(True), DAY, 0, NOW)
+        json.dumps(data, allow_nan=False)
+        self.assertEqual(data["rows"][3]["valid_utc"], "2026-12-06T19:00:00Z")
+        self.assertEqual(data["rows"][3]["profile"][0]["u_mps"], 4)
+        self.assertAlmostEqual(data["rows"][3]["features"]["lapse_850_700_c_km"], 6)
+        self.assertEqual(
+            len(data["native_pressure"]["fields"]["temperature"][0][0]), 64
+        )
+        self.assertIsNone(data["available_utc"])
+
+    def test_dst_and_offsets(self):
+        init, _, leads, steps = plan(date(2026, 7, 1), 3, NOW)
+        self.assertEqual(init.date(), date(2026, 6, 28))
+        self.assertEqual(leads[11], 78)
+        self.assertEqual(steps, [78, 84])
+        with self.assertRaises(ValueError):
+            plan(NOW.date(), 0, NOW)
+
+    def test_missing_data(self):
+        bad = fixture(True)
+        bad.temperature.values[:, 5, ...] = np.nan
+        with self.assertRaises(ValueError):
+            extract(fixture(), bad, DAY, 0, NOW)
+        bad = fixture()
+        bad.is_processed.values[:] = 0
+        with self.assertRaises(ValueError):
+            extract(bad, fixture(True), DAY, 0, NOW)
+        self.assertTrue(all(v is None for v in pressure_features(None).values()))

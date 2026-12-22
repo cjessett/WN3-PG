@@ -30,7 +30,7 @@ Pick one ready ID, use branch `task/<ID>`, and name the ID and owner in the draf
 | W4 | Ready | — | corridor.py | Extract matched coastal and inland gradients, morning stability change and afternoon wind growth. Report coverage and missing fields by year. |
 | D3 | Ready | — | audit.py | Quantify participation bias and reporting gaps by month, launch and year. Compare zeros with unknowns and identify score anomalies. |
 | W5 | Done | W2 | snapshots.py | Save private timestamped WN3 snapshots with actual retrieval time and deduplicate repeated runs. Test date and lead coverage on fixtures. |
-| W6 | Ready | W2 W3 | harmonize.py | Align units, wind reference frame, terrain, local time samples and missing fields across sources. Test matched runs and report bias by lead. |
+| W6 | In progress | W2 W3 | harmonize.py | [Point extractor](docs/wn3-history.md) and pressure calculations tested on fixtures. Verify an actual private read and check coverage. Test matched runs and report bias by lead. |
 | W7 | Ready | W3 | spread.py | Add time-matched IFS/GFS spread. Compare coverage and incremental skill against a single model. |
 | V1 | Open | B1 D3 | validation.py | Run rolling season blocks, quantify rare-event uncertainty and compare ranking against month and weekend controls. Reserve fresh dates for final evaluation. |
 | V2 | Done | B2 | thermal.py, launch_replay.py | Match weather by launch within the 40 km sample, isolate airborne thermalling segments, compare GPS and pressure altitude, and rerun per-day calibration. |

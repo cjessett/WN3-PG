@@ -1,0 +1,21 @@
+# Private WeatherNext point history
+
+Use the account already approved for both WeatherNext stores. Listing a bucket verifies listing permission only. This test checks the actual Zarr metadata and weather chunks. Run in Google Cloud Shell from this checkout with Python 3.11 or newer.
+
+```bash
+gcloud config set project wn3-forecast-518402
+bash scripts/history.sh 2026-12-06
+bash scripts/history.sh 2026-12-06 --fetch
+```
+
+The first command with the script previews the plan. Only --fetch reads weather. The statistics store supplies the surface fields. The ensemble store uses Requester Pays with the selected project. Google may charge for reading whole chunks even when extracting one point. A 12 UTC initialization must be processed with a 360-hour horizon. Missing runs or invalid data stop extraction without substituting a different lead.
+
+The script runs under the active gcloud identity and keeps the short-lived access token in process memory. It never reads the Ridgecast secrets or changes the operational job. The output goes under ignored data/wn3 in the checkout. Keep this directory private. Completed dates are skipped on rerun. The local cache is separate from Ridgecast and its live forecast.
+
+## Sample and schema
+
+- The sample selects the Santa Barbara launch coordinate used by Ridgecast. Native grid coordinates are recorded separately for each resolution. Surface rows cover 08–15 Pacific. Temperature and dew point use K, speed m/s, direction degrees and the one-hour solar field retains its source values in J/m².
+- The native pressure arrays preserve 64 members of geopotential, eastward and northward wind and temperature at 850 and 700 hPa. Axis order is lead, pressure level, member. Mean columns at 11, 12 and 15 Pacific interpolate between available six-hour steps. The feature code applies the HRRR Santa Barbara terrain reference, wind orientation and lapse-rate conventions. Profiles from a private Ridgecast v1 export can use the same pressure_features function at matching times.
+- Use --offset 3 for the 12 UTC cycle three calendar days earlier, or --days 7 for seven target dates starting with the supplied date. Each invocation accepts 1–31 dates and one offset from 0 through 14. Test one date before scaling. Data may be absent early in the archive.
+- The date and offset are the join key. Initialization time does not establish actual availability. Historical records keep available_utc null and must remain separate from prospective tests using [observed snapshots](W5.md). Compare the common pressure features by lead before transferring models. The full HRRR model requires additional variables.
+- Source is [Google DeepMind WeatherNext 3](https://developers.google.com/weathernext/guides/access-forecast). Only targets at least one hour in the past are accepted. The [historical license](https://developers.google.com/weathernext/guides/disclaimers) is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Processing includes point selection, ensemble averaging, interpolation and derived weather features.

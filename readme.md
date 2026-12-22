@@ -6,7 +6,7 @@ This plan outlines a **two-stage hybrid architecture** designed for the Santa Ba
 
 ## Development
 
-[Parallel task board](TASKS.md) · [First evaluation and reproduction steps](docs/baseline.md) · [Aggregate metrics](docs/baseline.json)
+[Private WeatherNext extraction](docs/wn3-history.md) · [Parallel task board](TASKS.md) · [First evaluation and reproduction steps](docs/baseline.md) · [Aggregate metrics](docs/baseline.json)
 
 The offline study implements M1–M6 with retrospective HRRR analyses. The WeatherNext reader accepts private Ridgecast exports. The [morning HRRR replay](docs/launch-replay.md) evaluates M5 and M6 with launch-specific forecasts. Full forecast validation and deployment remain open. Use the task board to claim independent work.
 
