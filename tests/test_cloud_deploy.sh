@@ -19,6 +19,7 @@ cat >"$tmp/bin/gcloud" <<'EOF'
 set -eu
 echo "$*" >>"$LOG"
 case "$*" in
+  'run jobs executions list '*) echo "${EXECUTIONS:-[]}" ;;
   'projects describe'*) echo 123 ;;
   'storage buckets describe'*) echo '{"projectNumber":"123","location":"US-EAST1","iamConfiguration":{"publicAccessPrevention":"enforced","uniformBucketLevelAccess":{"enabled":true}}}' ;;
   'run jobs describe'*) echo '{"spec":{"template":{"spec":{"template":{"spec":{"serviceAccountName":"ridgecast-wn3@wn3-forecast-518402.iam.gserviceaccount.com","containers":[{"env":[{"name":"WN_USER_GRANT"}]}]}}}}}}' ;;
@@ -65,3 +66,10 @@ test ! -s "$LOG"
 bash scripts/cloud-pilot.sh backfill 200
 grep -q 'BATCH_LIMIT=200 ' "$LOG"
 test "$(grep -c '^run jobs execute ' "$LOG")" = 1
+: > "$LOG"
+if EXECUTIONS='[{"status":{"runningCount":1}}]' bash scripts/cloud-pilot.sh backfill finish; then exit 1; fi
+if grep -q '^run jobs deploy' "$LOG"; then exit 1; fi
+EXECUTIONS='[{"status":{"completionTime":"2026-12-22T08:00:00Z"}}]' bash scripts/cloud-pilot.sh backfill finish
+grep -q '^run jobs deploy wn3pg-backfill .*BATCH_LIMIT=3200 .*--task-timeout=18000s .*--max-retries=0' "$LOG"
+grep -q '^run jobs execute wn3pg-backfill .*--async' "$LOG"
+if grep -q '^storage cat' "$LOG"; then exit 1; fi

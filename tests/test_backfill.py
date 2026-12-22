@@ -79,3 +79,19 @@ class BatchTests(unittest.TestCase):
         extract.side_effect = ValueError("Expected 64 members")
         with self.assertRaisesRegex(ValueError, "Expected 64"):
             b.run(self.bucket)
+
+    @patch("builtins.print")
+    @patch.object(b, "store")
+    @patch.object(b, "extract", return_value={})
+    def test_finish(self, extract, store, log):
+        with self.assertRaises(RuntimeError):
+            b.run(self.bucket, 3200)
+        store.assert_not_called()
+        rows = list(b.targets())
+        self.names.update(b.PREFIX + name for name, *_ in rows[:391])
+        self.names.add(b.PREFIX + rows[391][0] + ".missing")
+        result = b.run(self.bucket, 3200)
+        self.assertEqual(result["saved"], 3198)
+        self.assertEqual(result["remaining"], 0)
+        self.assertEqual(b.run(self.bucket, 3200)["attempted"], 0)
+        self.assertEqual(extract.call_count, 3198)

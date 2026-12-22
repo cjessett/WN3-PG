@@ -9,7 +9,7 @@ from . import cloud_cache
 from .history import MissingWeather, UnavailableCycle, extract, store
 
 PREFIX = "wn3pg/history-v1/"
-LIMITS = (20, 200, 500)
+LIMITS = (20, 200, 500, 3200)
 OFFSETS = (0, 1, 3, 5, 7)
 
 
@@ -36,6 +36,8 @@ def run(bucket, limit=20):
         for row in targets()
         if row[0] not in known and row[0] + ".missing" not in known
     ]
+    if limit == 3200 and len(pending) > limit:
+        raise RuntimeError("More than 3200 pending pairs. Verify the private cache first.")
     batch = pending[:limit]
     print(f"Backfill {len(batch)} selected from {len(pending)} pending", flush=True)
     saved = size = 0
@@ -44,7 +46,9 @@ def run(bucket, limit=20):
     streak = 0
     if batch:
         surface, air = store(False), store(True)
-    for name, day, offset in batch:
+    for index, (name, day, offset) in enumerate(batch):
+        if index and index % 500 == 0:
+            print(f"Backfill progress {index}/{len(batch)} saved={saved} gaps={len(missing)}", flush=True)
         print(f"Backfill reading {name}", flush=True)
         try:
             record = extract(surface, air, day, offset, datetime.now(UTC))

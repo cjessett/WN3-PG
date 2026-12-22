@@ -12,6 +12,8 @@ registry="$region-docker.pkg.dev"
 flags=(--project="$project" --region="$region")
 mode=${1:-run}
 args=()
+timeout=3600
+finish=no
 prefix=""
 if [[ "$mode" == backfill || "$mode" == backfill-status || "$mode" == backfill-logs ]]; then
   job=wn3pg-backfill
@@ -21,8 +23,12 @@ fi
 case "$mode" in
   backfill)
     limit=${2-20}
-    if (( $# > 2 )) || [[ ! "$limit" =~ ^(20|200|500)$ ]]; then
-      echo "Choose a single batch size of 20, 200 or 500" >&2
+    if [[ "$limit" == finish && $# == 2 ]]; then
+      finish=yes
+      timeout=18000
+      limit=3200
+    elif (( $# > 2 )) || [[ ! "$limit" =~ ^(20|200|500)$ ]]; then
+      echo "Choose a single batch size of 20, 200, 500 or finish" >&2
       exit 2
     fi
     echo "One batch of up to $limit pending forecasts"
@@ -34,6 +40,14 @@ case "$mode" in
   run|cloud-build|results) ;;
   *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results|backfill|backfill-status|backfill-logs]' >&2; exit 2 ;;
 esac
+if [[ "$finish" == yes ]]; then
+  gcloud run jobs executions list --job="$job" "${flags[@]}" --format=json | python3 -c '
+import json,sys
+for run in json.load(sys.stdin):
+    status = run.get("status", run)
+    if not status.get("completionTime"):
+        sys.exit("Backfill may already be running. Check bash scripts/cloud-pilot.sh backfill-status")'
+fi
 echo "Checking $project and private storage in $region"
 number=$(gcloud projects describe "$project" --format='value(projectNumber)')
 gcloud storage buckets describe "$bucket" --raw --format=json | python3 -c '
@@ -116,8 +130,13 @@ else
 fi
 gcloud run jobs deploy "$job" "${flags[@]}" --image="$image" "${args[@]}" --service-account="$worker" \
   --set-env-vars="$env" "${secret[@]}" --cpu=1 --memory=2Gi --tasks=1 \
-  --parallelism=1 --task-timeout=3600s --max-retries=0 --quiet
+  --parallelism=1 --task-timeout="${timeout}s" --max-retries=0 --quiet
 echo "Starting one $job execution. If disconnected, use bash scripts/cloud-pilot.sh ${prefix}status"
+if [[ "$finish" == yes ]]; then
+  gcloud run jobs execute "$job" "${flags[@]}" --async
+  echo "After completion, run gcloud storage cat $bucket/wn3pg/reports/$batch.json"
+  exit 0
+fi
 gcloud run jobs execute "$job" "${flags[@]}" --wait || {
   echo "Check bash scripts/cloud-pilot.sh ${prefix}status and bash scripts/cloud-pilot.sh ${prefix}logs" >&2
   exit 1
