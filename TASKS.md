@@ -48,3 +48,5 @@ Pick one ready ID, use branch `task/<ID>`, and name the ID and owner in the draf
 - W2, W3 and W5 preserve UTC initialization, valid time, lead and source. Availability time is separate from initialization. Missing availability history prevents a strict as-of backtest.
 - Fit on weather and calendar fields only. Split by day before fitting or tuning. A day without a recorded flight measures reporting and participation as well as weather.
 - Record test command, coverage, metric versus baseline, failure cases and any remaining dependencies in the PR. New experiments must identify which years were already examined.
+
+Historical WN3 M1–M4 [first validation results](docs/wn3-validation.md) are available. Prospective evaluation and M5–M6 weather inputs remain open.
