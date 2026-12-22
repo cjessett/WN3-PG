@@ -1,0 +1,112 @@
+{
+  "0": {
+    "total_days": 85,
+    "paired_days": 84,
+    "changed_cell_days": 13,
+    "metrics": {
+      "local_max_alt_msl_m": {
+        "fixed": {
+          "eligible_days": 84,
+          "test_days": 66,
+          "raw": 360.0486,
+          "median": 187.28788,
+          "corrected": 198.06002
+        },
+        "launch": {
+          "eligible_days": 84,
+          "test_days": 66,
+          "raw": 336.48789,
+          "median": 187.28788,
+          "corrected": 186.31663
+        }
+      },
+      "local_climb_p50_mps": {
+        "fixed": {
+          "eligible_days": 80,
+          "test_days": 65,
+          "raw": 0.44364,
+          "median": 0.28115,
+          "corrected": 0.26326
+        },
+        "launch": {
+          "eligible_days": 80,
+          "test_days": 65,
+          "raw": 0.45626,
+          "median": 0.28115,
+          "corrected": 0.25797
+        }
+      },
+      "local_climb_p85_mps": {
+        "fixed": {
+          "eligible_days": 80,
+          "test_days": 65,
+          "raw": 0.47012,
+          "median": 0.37947,
+          "corrected": 0.39505
+        },
+        "launch": {
+          "eligible_days": 80,
+          "test_days": 65,
+          "raw": 0.46039,
+          "median": 0.37947,
+          "corrected": 0.39168
+        }
+      }
+    }
+  },
+  "1": {
+    "total_days": 85,
+    "paired_days": 84,
+    "changed_cell_days": 13,
+    "metrics": {
+      "local_max_alt_msl_m": {
+        "fixed": {
+          "eligible_days": 84,
+          "test_days": 66,
+          "raw": 385.3679,
+          "median": 187.28788,
+          "corrected": 197.83959
+        },
+        "launch": {
+          "eligible_days": 84,
+          "test_days": 66,
+          "raw": 363.64019,
+          "median": 187.28788,
+          "corrected": 192.42864
+        }
+      },
+      "local_climb_p50_mps": {
+        "fixed": {
+          "eligible_days": 80,
+          "test_days": 65,
+          "raw": 0.47264,
+          "median": 0.28115,
+          "corrected": 0.26658
+        },
+        "launch": {
+          "eligible_days": 80,
+          "test_days": 65,
+          "raw": 0.48418,
+          "median": 0.28115,
+          "corrected": 0.25829
+        }
+      },
+      "local_climb_p85_mps": {
+        "fixed": {
+          "eligible_days": 80,
+          "test_days": 65,
+          "raw": 0.46236,
+          "median": 0.37947,
+          "corrected": 0.40727
+        },
+        "launch": {
+          "eligible_days": 80,
+          "test_days": 65,
+          "raw": 0.47982,
+          "median": 0.37947,
+          "corrected": 0.38785
+        }
+      }
+    }
+  }
+}

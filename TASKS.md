@@ -4,15 +4,14 @@ The [model plan](readme.md) defines M1–M6. This board tracks implementation. A
 
 ## Next parallel work
 
-Seven tasks are complete. [Review the first evaluation](docs/baseline.md) before choosing a task. These five assignments can start independently.
+Ten tasks are complete. See the [launch replay](docs/launch-replay.md), [track audit](docs/V2.md), [short-range check](docs/W3.md) and [private snapshot workflow](docs/W5.md). Four assignments can start independently.
 
-1. **W3** owns archived short-range runs. Start with one date and three leads.
-2. **W5** owns private WeatherNext snapshots. Exercise the storage code on fixtures before connecting a feed.
-3. **D3** owns the reporting audit. Flag which zeroes are reliable enough for M1.
-4. **W4** owns the extra weather features. Isolate each feature so V1 can measure its contribution.
-5. **V2** owns track quality. Retain tracks within 40 km of any of the three launch centres. Compare site-specific weather and local climbs against the pooled M5 and M6 estimates.
+1. **W6** defines common features from issued profiles. Test with synthetic exports now and private snapshots once available.
+2. **D3** audits participation and missing labels for M1.
+3. **W4** measures the added value of corridor weather and afternoon changes.
+4. **W7** checks time-matched IFS and GFS disagreement.
 
-W3 and W5 are the priorities for measuring forecast accuracy. D3 clears the way for V1. Keep both triangle classes combined in all experiments.
+Keep both triangle classes combined. Capture real WN3 snapshots privately before evaluating lead-specific performance.
 
 ## How to claim work
 
@@ -27,14 +26,14 @@ Pick one ready ID, use branch `task/<ID>`, and name the ID and owner in the draf
 | B1 | Done | J1 | evaluate.py | Score M1–M4 on contiguous time blocks against simple references and report event counts, probability skill and quantile coverage. |
 | B2 | Done | J1 | calibration.py | Score M5 and M6 by held-out day against physical proxies, require lower MAE to advance. |
 | W2 | Done | — | wn3.py | Read local Ridgecast WeatherNext 3 exports, retain initialization and valid times, leads and missing profiles. Test partial days and daylight saving. |
-| W3 | Ready | — | replay.py | Inventory actual archived HRRR/RRFS forecasts by run, availability and lead. Produce one as-of sample for 0, 24 and 48 h and reject future data. |
+| W3 | Done | — | replay.py | Inventory actual archived HRRR/RRFS forecasts by run, availability and lead. Check an issued field at 0, 24 and 48 h decision offsets, flag unavailable leads and reject future data. |
 | W4 | Ready | — | corridor.py | Extract matched coastal and inland gradients, morning stability change and afternoon wind growth. Report coverage and missing fields by year. |
 | D3 | Ready | — | audit.py | Quantify participation bias and reporting gaps by month, launch and year. Compare zeros with unknowns and identify score anomalies. |
-| W5 | Ready | W2 | snapshots.py | Save private timestamped WN3 snapshots with actual retrieval time and deduplicate repeated runs. Quantify available dates and leads. |
-| W6 | Open | W2 W3 | harmonize.py | Align units, wind reference frame, terrain, local time samples and missing fields across sources. Test matched runs and report bias by lead. |
-| W7 | Open | W3 | spread.py | Add time-matched IFS/GFS spread. Compare coverage and incremental skill against a single model. |
+| W5 | Done | W2 | snapshots.py | Save private timestamped WN3 snapshots with actual retrieval time and deduplicate repeated runs. Test date and lead coverage on fixtures. |
+| W6 | Ready | W2 W3 | harmonize.py | Align units, wind reference frame, terrain, local time samples and missing fields across sources. Test matched runs and report bias by lead. |
+| W7 | Ready | W3 | spread.py | Add time-matched IFS/GFS spread. Compare coverage and incremental skill against a single model. |
 | V1 | Open | B1 D3 | validation.py | Run rolling season blocks, quantify rare-event uncertainty and compare ranking against month and weekend controls. Reserve fresh dates for final evaluation. |
-| V2 | Ready | B2 | thermal.py | Match weather by launch within the 40 km sample, isolate airborne thermalling segments, compare GPS and pressure altitude, and rerun per-day calibration. |
+| V2 | Done | B2 | thermal.py, launch_replay.py | Match weather by launch within the 40 km sample, isolate airborne thermalling segments, compare GPS and pressure altitude, and rerun per-day calibration. |
 | V3 | Open | V1 W5 W6 | hindcast.py | Replay each available lead using only inputs available at issue. Compare HRRR, WN3 and blends by lead against seasonal baselines. |
 | P1 | Open | V3 | forecast.py | Export validated models with feature version, training cutoff and missing-input fallback. Produce dated JSON for every supported day with source and uncertainty. |
 | U1 | Open | P1 V2 | ../web/ | Show daily distance, probability, route and launch estimates. Label track sample size, stale data and unavailable outputs. Verify mobile layout. |
