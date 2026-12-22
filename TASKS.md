@@ -2,32 +2,46 @@
 
 The [model plan](readme.md) defines M1–M6. This board tracks implementation. A retrospective analysis can screen features. Only a forecast available at the issue time can count toward forecast skill.
 
-## Parallel work
+## Next parallel work
+
+Seven tasks are complete. [Review the first evaluation](docs/baseline.md) before choosing a task. These five assignments can start independently.
+
+1. **W3** owns archived short-range runs. Start with one date and three leads.
+2. **W5** owns private WeatherNext snapshots. Exercise the storage code on fixtures before connecting a feed.
+3. **D3** owns the reporting audit. Flag which zeroes are reliable enough for M1.
+4. **W4** owns the extra weather features. Isolate each feature so V1 can measure its contribution.
+5. **V2** owns track quality. Check whether limiting the sample to local climbs changes M5 and M6.
+
+W3 and W5 are the priorities for measuring forecast accuracy. D3 clears the way for V1. Keep both triangle classes combined in all experiments.
+
+## How to claim work
 
 Pick one ready ID, use branch `task/<ID>`, and name the ID and owner in the draft PR before starting. Each owner also owns the matching `tests/test_<module>.py` and `docs/<ID>.md`. The integrator updates this board, dependencies, CLI and shared files after tests pass. Agree on any interface change with consumers first. Keep raw data, credentials, model files and pilot details out of commits.
 
 | ID | Owner or status | Needs | Files under wn3pg/ | Done when |
 |---|---|---|---|---|
-| D1 | Tracks | — | igc.py | Parse the supplied ZIP, handle rollover and gaps, report altitude and sustained climb proxies per track. |
-| D2 | Labels | — | labels.py | Deduplicate annual and rolling Ridgecast metadata, group by local day, distinguish missing from checked empty and separate Ojai. |
-| W1 | Weather | — | hrrr.py | Read XC Forecaster monthly HRRR analyses, retain missingness and test units and wind orientation. |
-| J1 | Integrator | D1 D2 W1 | dataset.py | Join by Pacific date, isolate the launch cluster, group repeated tracks, audit coverage and prevent label leakage. |
-| B1 | Integrator | J1 | evaluate.py | Score M1–M4 on contiguous time blocks against simple references and report event counts, probability skill and quantile coverage. |
-| B2 | Integrator | J1 | calibration.py | Score M5 and M6 by held-out day against physical proxies, require lower MAE to advance. |
-| W2 | Integrator | — | wn3.py | Read local Ridgecast WeatherNext 3 exports, retain issue and valid times, leads and missing profiles. Test partial days and daylight saving. |
+| D1 | Done | — | igc.py | Parse the supplied ZIP, handle rollover and gaps, report altitude and sustained climb proxies per track. |
+| D2 | Done | — | labels.py | Deduplicate annual and rolling Ridgecast metadata, group by local day, distinguish missing from checked empty and separate Ojai. |
+| W1 | Done | — | hrrr.py | Read XC Forecaster monthly HRRR analyses, retain missingness and test units and wind orientation. |
+| J1 | Done | D1 D2 W1 | dataset.py | Join by Pacific date, isolate the launch cluster, group repeated tracks, audit coverage and prevent label leakage. |
+| B1 | Done | J1 | evaluate.py | Score M1–M4 on contiguous time blocks against simple references and report event counts, probability skill and quantile coverage. |
+| B2 | Done | J1 | calibration.py | Score M5 and M6 by held-out day against physical proxies, require lower MAE to advance. |
+| W2 | Done | — | wn3.py | Read local Ridgecast WeatherNext 3 exports, retain initialization and valid times, leads and missing profiles. Test partial days and daylight saving. |
 | W3 | Ready | — | replay.py | Inventory actual archived HRRR/RRFS forecasts by run, availability and lead. Produce one as-of sample for 0, 24 and 48 h and reject future data. |
 | W4 | Ready | — | corridor.py | Extract matched coastal and inland gradients, morning stability change and afternoon wind growth. Report coverage and missing fields by year. |
 | D3 | Ready | — | audit.py | Quantify participation bias and reporting gaps by month, launch and year. Compare zeros with unknowns and identify score anomalies. |
-| W5 | Open | W2 | snapshots.py | Save private timestamped WN3 snapshots with actual retrieval time and deduplicate repeated runs. Quantify available dates and leads. |
+| W5 | Ready | W2 | snapshots.py | Save private timestamped WN3 snapshots with actual retrieval time and deduplicate repeated runs. Quantify available dates and leads. |
 | W6 | Open | W2 W3 | harmonize.py | Align units, wind reference frame, terrain, local time samples and missing fields across sources. Test matched runs and report bias by lead. |
 | W7 | Open | W3 | spread.py | Add time-matched IFS/GFS spread. Compare coverage and incremental skill against a single model. |
 | V1 | Open | B1 D3 | validation.py | Run rolling season blocks, quantify rare-event uncertainty and compare ranking against month and weekend controls. Reserve fresh dates for final evaluation. |
-| V2 | Open | B2 | thermal.py | Audit fixes near launch, limit to local airborne thermalling segments, compare GPS and pressure altitude, rerun per-day calibration. |
+| V2 | Ready | B2 | thermal.py | Audit fixes near launch, limit to local airborne thermalling segments, compare GPS and pressure altitude, rerun per-day calibration. |
 | V3 | Open | V1 W5 W6 | hindcast.py | Replay each available lead using only inputs available at issue. Compare HRRR, WN3 and blends by lead against seasonal baselines. |
 | P1 | Open | V3 | forecast.py | Export validated models with feature version, training cutoff and missing-input fallback. Produce dated JSON for every supported day with source and uncertainty. |
 | U1 | Open | P1 V2 | ../web/ | Show daily distance, probability, route and launch estimates. Label track sample size, stale data and unavailable outputs. Verify mobile layout. |
 
 ## Handoffs
+
+- Model families follow the README. M1 and M2 use boosted classifiers, M3 and M4 use LightGBM quantiles, M5 uses ridge residuals and M6 uses isotonic regression. Score each outcome independently.
 
 - Use Python 3.11+ and unittest. Run `python -m unittest discover -v` before handing off. Include a small synthetic fixture for each boundary condition.
 - D1, D2 and W1 yield dictionaries keyed by ISO Pacific `date`. Use metres MSL, m/s, km and local minutes since midnight. Represent missing values as null. Never convert missing weather to calm wind.

@@ -4,6 +4,12 @@ This plan outlines a **two-stage hybrid architecture** designed for the Santa Ba
 
 ---
 
+## Development
+
+[Parallel task board](TASKS.md) · [First evaluation and reproduction steps](docs/baseline.md) · [Aggregate metrics](docs/baseline.json)
+
+The offline study implements M1–M6 with retrospective HRRR analyses. The WeatherNext reader accepts private Ridgecast exports. Forecast validation and deployment remain open. Use the task board to claim independent work.
+
 ## 1. System Architecture Overview
 
 At inference time, all models receive **only weather features, site metadata, and calendar context** (zero flight-log leakage). Forecasts blend **WeatherNext 3** (long-range, frequent updates) with **HRRR / RRFS (3 km)** (short-range 0–48h terrain and marine-layer resolution).
@@ -38,7 +44,7 @@ Because **historical training data** (reanalysis/archives) and **live inference 
 | Model ID | Target Output | Model Architecture | Why It Is Suited |
 | :--- | :--- | :--- | :--- |
 | **M1: Flyability & Quality Tier** | Class probabilities: `Poor`, `Good`, `Excellent` (or binary $P(\text{Fly})$ and $P(\text{XC} \ge 60\text{ pts})$) | **LightGBM / CatBoost Classifier** (with ordinal weighting or multi-class log-loss) | Tabular weather features have sharp, non-linear go/no-go thresholds (e.g., wind $> 22\text{ km/h}$ from the North kills flyability instantly regardless of thermal strength). |
-| **M2: Recommended Flight Type** | Class probabilities: `Straight / Downwind`, `Out-and-Back`, `FAI Triangle` | **CatBoost / LightGBM Classifier** | Directly captures interactions between wind speed, wind alignment relative to the Santa Ynez ridge line ($\sin\theta, \cos\theta$), and launch window length. |
+| **M2: Recommended Flight Type** | Probability of a triangle versus a free flight among the day's top scorers. Combine `FREE_TRIANGLE` and `FAI_TRIANGLE`. The archive cannot separate out-and-backs from other free flights. | **CatBoost / LightGBM Classifier** | Directly captures interactions between wind speed, wind alignment relative to the Santa Ynez ridge line ($\sin\theta, \cos\theta$), and launch window length. |
 | **M3: Potential XC Distance** | Quantile range: $p_{50}$ (typical good flight) and $p_{85}$ (top-end day) in km | **LightGBM Quantile Regressor** (`objective='quantile'`, $\alpha \in \{0.50, 0.85\}$) | Metadata distance is right-skewed and contains pilot bomb-outs. Predicting quantiles provides realistic uncertainty bands instead of a misleading mean. |
 | **M4: Launch Trigger Window** | Estimated launch window ($p_{10}$ and $p_{50}$ launch time) | **LightGBM Quantile Regressor** (with weekday/weekend features held neutral at inference) | Separates thermal trigger timing from human scheduling bias by explicitly conditioning on `is_weekend` during training and setting it to `1` (or marginalizing) at inference. |
 | **M5: Top of Usable Lift (Ceiling)** | Bias-corrected ceiling (MSL / ft) | **Ridge Regression / ElasticNet** (Residual Calibrator) | With only \~100 `.igc` files, a tree model will overfit. Predicting the residual (`igc_max_alt - weather_PBL_or_LCL`) with strong L2 regularization safely captures Santa Barbara's local marine-layer/inversion offset. |
@@ -70,7 +76,7 @@ All weather features should be extracted per site cluster (grouping launches wit
 
 * **Never use random K-Fold splits.** Weather days are strongly autocorrelated; random splits leak adjacent days' weather into validation and artificially inflate accuracy.
 * **Use Blocked Time-Series / Season-Grouped CV:** Hold out entire flying seasons or contiguous 2–4 month blocks for validation and testing (e.g., Train: 2019–2023, Val: 2024, Test: 2025).
-* **Zero-Flight Handling:** Include non-flight days in **M1** so the model learns what *unflyable* weather looks like. Do not include zero-flight days in **M2, M3, or M4** (conditional on the day being flyable).
+* **Zero-Flight Handling:** Include non-flight days in **M1** to estimate recorded flight activity. Empty days can reflect participation or reporting gaps. Do not include zero-flight days in **M2, M3, or M4** (conditional on the day being flyable).
 
 ### B. Training Workflow
 
@@ -92,4 +98,4 @@ All weather features should be extracted per site cluster (grouping launches wit
 * **M2 (Flight Type):** Confusion matrix and Macro F1-score (watch for class imbalance favoring straight flights).
 * **M3 & M4 (Distance & Launch Window):** Pinball loss and **empirical coverage** (e.g., \~85% of actual top flights should fall below the $p_{85}$ prediction).
 * **M5 & M6 (IGC Calibrators):** Mean Absolute Error (MAE) compared directly against the *uncalibrated* weather physics baseline (PBL/LCL and $W^*$). Only deploy the calibration if it beats the baseline in LODOCV.
-* **Caveat Display in UI:** Always label M5 and M6 outputs with a note indicating they are *calibrated to \~100 personal tracks* (accounting for your wing class and local style).
+* **Caveat Display in UI:** Always label M5 and M6 outputs with a note indicating they are *calibrated to the actual number of matched personal track days* (accounting for your wing class and local style).
