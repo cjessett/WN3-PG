@@ -9,7 +9,7 @@ from . import cloud_cache
 from .history import UnavailableCycle, extract, store
 
 PREFIX = "wn3pg/history-v1/"
-LIMIT = 20
+LIMITS = (20, 200, 500)
 OFFSETS = (0, 1, 3, 5, 7)
 
 
@@ -22,7 +22,9 @@ def targets():
         day -= timedelta(days=1)
 
 
-def run(bucket):
+def run(bucket, limit=20):
+    if limit not in LIMITS:
+        raise ValueError(f"Expected a batch size in {LIMITS}")
     started = monotonic()
     known = {
         blob.name.removeprefix(prefix)
@@ -34,7 +36,7 @@ def run(bucket):
         for row in targets()
         if row[0] not in known and row[0] + ".missing" not in known
     ]
-    batch = pending[:LIMIT]
+    batch = pending[:limit]
     print(f"Backfill {len(batch)} selected from {len(pending)} pending", flush=True)
     saved = size = 0
     missing = []
@@ -73,7 +75,7 @@ if __name__ == "__main__":
         raise SystemExit("Use bash scripts/cloud-pilot.sh backfill")
     report = "wn3pg/reports/" + os.environ["BATCH_ID"] + ".json"
     bucket = cloud_cache.bucket()
-    summary = json.dumps(run(bucket))
+    summary = json.dumps(run(bucket, int(os.environ.get("BATCH_LIMIT", "20"))))
     print("Backfill", summary)
     bucket.blob(report).upload_from_string(
         summary + "\n", content_type="application/json", if_generation_match=0

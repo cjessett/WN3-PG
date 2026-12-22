@@ -19,7 +19,16 @@ if [[ "$mode" == backfill || "$mode" == backfill-status || "$mode" == backfill-l
   mode=${mode#backfill-}
 fi
 case "$mode" in
-  backfill) mode=cloud-build; args=(--command=python --args=-m,wn3pg.backfill) ;;
+  backfill)
+    limit=${2-20}
+    if (( $# > 2 )) || [[ ! "$limit" =~ ^(20|200|500)$ ]]; then
+      echo "Choose a single batch size of 20, 200 or 500" >&2
+      exit 2
+    fi
+    echo "One batch of up to $limit pending forecasts"
+    mode=cloud-build
+    args=(--command=python --args=-m,wn3pg.backfill)
+    ;;
   logs) exec gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="'"$job"'"' --project="$project" --limit=35 --format='value(timestamp,textPayload)' ;;
   status) exec gcloud run jobs executions list --job="$job" "${flags[@]}" --limit=5 ;;
   run|cloud-build|results) ;;
@@ -86,7 +95,7 @@ else
 fi
 if [[ "$job" == wn3pg-backfill ]]; then
   batch=$(python3 -c 'import uuid; print(uuid.uuid4().hex)')
-  env+=",BATCH_ID=$batch"
+  env+=",BATCH_ID=$batch,BATCH_LIMIT=$limit"
 else
   for day in 2026-{01-15,03-15,05-15,10-15,12-06}; do
     for lead in 0 1 3 7; do

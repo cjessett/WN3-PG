@@ -58,3 +58,10 @@ grep -q '^run jobs deploy wn3pg-backfill .*--command=python --args=-m,wn3pg.back
 grep -q '^run jobs execute wn3pg-backfill ' "$LOG"
 grep -q '^storage cat .*reports/' "$LOG"
 if grep -Eq '^(storage rsync|docker)' "$LOG"; then exit 1; fi
+grep -q 'BATCH_LIMIT=20 ' "$LOG"
+: > "$LOG"
+if bash scripts/cloud-pilot.sh backfill 501; then exit 1; fi
+test ! -s "$LOG"
+bash scripts/cloud-pilot.sh backfill 200
+grep -q 'BATCH_LIMIT=200 ' "$LOG"
+test "$(grep -c '^run jobs execute ' "$LOG")" = 1

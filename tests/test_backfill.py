@@ -48,3 +48,15 @@ class BatchTests(unittest.TestCase):
         self.names.update(b.PREFIX + name for name, *_ in b.targets())
         self.assertEqual(b.run(self.bucket)["attempted"], 0)
         store.assert_not_called()
+
+    @patch("builtins.print")
+    @patch.object(b, "store")
+    @patch.object(b, "extract", return_value={})
+    def test_explicit_limits(self, extract, store, log):
+        for invalid in (-1, 0, 501):
+            with self.assertRaises(ValueError):
+                b.run(self.bucket, invalid)
+        store.assert_not_called()
+        for limit in (200, 500):
+            self.assertEqual(b.run(self.bucket, limit)["saved"], limit)
+        self.assertEqual(extract.call_count, 700)
