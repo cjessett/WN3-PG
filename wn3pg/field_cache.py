@@ -9,6 +9,8 @@ import numpy as np
 import zarr
 from obstore.exceptions import GenericError
 
+from . import cloud_cache
+
 
 def is_timeout(exc):
     if isinstance(exc, BaseExceptionGroup):
@@ -81,4 +83,5 @@ def load_field(array, label, stage, directory=None):
     with NamedTemporaryFile(dir=directory, delete=False) as stream:
         np.savez(stream, signature=signature, values=values)
     Path(stream.name).replace(path)
+    cloud_cache.save(path)
     return values

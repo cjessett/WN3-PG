@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import cloud_cache
 from .field_cache import load_field, retry_read
 from .harmonize import pressure_features
 from .hrrr import PACIFIC
@@ -75,6 +76,8 @@ def credentials():
 
 
 def _refresh():
+    if cloud_cache.enabled():
+        return cloud_cache.refresh_source()
     # The access token stays in memory. Never send it to stdout, files or logs.
     token = subprocess.check_output(
         ["gcloud", "auth", "print-access-token", "--quiet"],

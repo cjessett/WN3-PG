@@ -8,7 +8,8 @@ from pathlib import Path
 from statistics import mean
 
 from .compare import compare
-from .history import POINT, credentials, extract, plan, stage, store
+from . import cloud_cache
+from .history import AIR, SURFACE, POINT, credentials, extract, plan, stage, store
 
 CONTROL = ("2026-01-15", "2026-03-15", "2026-05-15", "2026-10-15")
 CASE = "2026-12-06"
@@ -60,6 +61,7 @@ def main():
     args = parser.parse_args()
     root = Path("data/wn3")
     slots = {(d, o): root / f"{d}-d{o}.json" for d in (CASE, *CONTROL) for o in OFFSETS}
+    cloud_cache.restore(slots, AIR + SURFACE)
     missing = sum(not path.exists() for path in slots.values())
     print(f"{len(slots) - missing} cached, {missing} uncached date/lead pairs")
     rows = {}
@@ -85,6 +87,8 @@ def main():
             tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(result, allow_nan=False, separators=(",", ":")))
             tmp.replace(path)
+            cloud_cache.save(path)
+            print(f"Saved {path.name}",flush=True)
     print("11 AM Pacific | WN3 minus HRRR analysis")
     print("Date        Day   850 speed  700 speed   lapse   shear")
     for d, o in slots:

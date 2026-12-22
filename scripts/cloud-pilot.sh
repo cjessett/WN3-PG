@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+project=wn3-forecast-518402
+region=us-east1
+job=wn3pg-pilot
+worker="ridgecast-wn3@$project.iam.gserviceaccount.com"
+bucket="gs://$project-ridgecast-wn3"
+cache="$bucket/wn3pg/pilot-v1"
+registry="$region-docker.pkg.dev"
+flags=(--project="$project" --region="$region")
+mode=${1:-run}
+case "$mode" in
+  logs) exec gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="wn3pg-pilot"' --project="$project" --limit=35 --format='value(timestamp,textPayload)' ;;
+  status) exec gcloud run jobs executions list --job="$job" "${flags[@]}" --limit=5 ;;
+  run|results) ;;
+  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|status|logs|results]' >&2; exit 2 ;;
+esac
+echo "Checking $project and private storage in $region"
+number=$(gcloud projects describe "$project" --format='value(projectNumber)')
+gcloud storage buckets describe "$bucket" --raw --format=json | python3 -c '
+import json,sys
+b=json.load(sys.stdin)
+if not (str(b["projectNumber"])==sys.argv[1] and b["location"].lower()=="us-east1"
+        and b["iamConfiguration"]["publicAccessPrevention"]=="enforced"
+        and b["iamConfiguration"]["uniformBucketLevelAccess"]["enabled"]):
+    sys.exit("Expected the original private Ridgecast bucket")' "$number"
+results() {
+  mkdir -p data/wn3
+  gcloud storage rsync --recursive --no-clobber "$cache" data/wn3
+  bash scripts/history.sh pilot
+}
+if [[ "$mode" == results ]]; then results; exit; fi
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+# Copy only the known pilot files. No local secrets, tracks or weather enter the build.
+mkdir -p "$tmp/build/wn3pg/reference" "$tmp/seed"
+cp cloud/Dockerfile requirements-history.txt "$tmp/build/"
+cp wn3pg/{__init__,history,hrrr,wn3,pilot,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
+cp wn3pg/reference/*.json "$tmp/build/wn3pg/reference/"
+chmod -R a+rX "$tmp/build"
+personal=$(gcloud run jobs describe ridgecast-wn3 "${flags[@]}" --format=json | python3 -c '
+import json,sys
+spec=json.load(sys.stdin)["spec"]["template"]["spec"]["template"]["spec"]
+if spec["serviceAccountName"] != sys.argv[1]: sys.exit("Unexpected Ridgecast worker")
+print("yes" if any(e["name"]=="WN_USER_GRANT" for e in spec["containers"][0].get("env",[])) else "no")' "$worker")
+secret=(--clear-secrets)
+env="OPENBLAS_NUM_THREADS=1"
+if [[ "$personal" == yes ]]; then
+  echo 'Using the existing WeatherNext reader grant through Secret Manager'
+  secret=(--set-secrets=/secrets/reader/grant.json=ridgecast-weather-reader:latest)
+  env+=",WN_USER_GRANT=/secrets/reader/grant.json"
+else
+  echo 'Using the existing Ridgecast service account for WeatherNext'
+fi
+tag=$(find "$tmp/build" -type f -print0 | sort -z | xargs -0 cat | sha256sum | cut -c1-16)
+image="$registry/$project/ridgecast-wn3/wn3pg-pilot:$tag"
+if ! gcloud artifacts docker images describe "$image" --project="$project" >/dev/null 2>&1; then
+  echo "Building the pilot image in Cloud Shell"
+  docker info >/dev/null
+  mkdir "$tmp/docker"
+  export DOCKER_CONFIG="$tmp/docker"
+  gcloud auth configure-docker "$registry" --quiet
+  docker build --platform linux/amd64 -t "$image" "$tmp/build"
+  docker push "$image"
+fi
+for day in 2026-{01-15,03-15,05-15,10-15,12-06}; do
+  for lead in 0 1 3 7; do
+    stem="$day-d$lead"
+    if [[ -f "data/wn3/$stem.json" && ! -L "data/wn3/$stem.json" ]]; then
+      cp "data/wn3/$stem.json" "$tmp/seed/"
+    elif [[ -d "data/wn3/$stem.fields" && ! -L "data/wn3/$stem.fields" ]]; then
+      mkdir -p "$tmp/seed/$stem.fields"
+      for f in "data/wn3/$stem.fields/"*.npz; do
+        if [[ -f "$f" && ! -L "$f" ]]; then cp "$f" "$tmp/seed/$stem.fields/"; fi
+      done
+    fi
+  done
+done
+if [[ -n "$(find "$tmp/seed" -type f -print -quit)" ]]; then
+  gcloud storage rsync --recursive --no-clobber "$tmp/seed" "$cache"
+fi
+gcloud run jobs deploy "$job" "${flags[@]}" --image="$image" --service-account="$worker" \
+  --set-env-vars="$env" "${secret[@]}" --cpu=1 --memory=2Gi --tasks=1 \
+  --parallelism=1 --task-timeout=3600s --max-retries=0 --quiet
+echo "Starting one pilot. If disconnected, use bash scripts/cloud-pilot.sh status"
+gcloud run jobs execute "$job" "${flags[@]}" --wait || {
+  echo "Check bash scripts/cloud-pilot.sh status and bash scripts/cloud-pilot.sh logs" >&2
+  exit 1
+}
+results
