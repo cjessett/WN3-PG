@@ -73,12 +73,11 @@ def evaluate(local, route, archive, west=None):
             else ("vector", "corridor")
         ):
             result[mode] = screen(folds, mode)
-            if west:
-                for outcome in ("free100", "triangle100"):
-                    result[mode][outcome + "_direct"] = screen(
-                        folds, mode, outcome, outcome
-                    )
-                result[mode]["free100_proxy"] = screen(folds, mode, outcome="free100")
+            for outcome in ("free100", "triangle100"):
+                result[mode][outcome + "_direct"] = screen(
+                    folds, mode, outcome, outcome
+                )
+            result[mode]["free100_proxy"] = screen(folds, mode, outcome="free100")
         report[str(o)] = result
     return report
 
