@@ -4,6 +4,10 @@ import argparse
 import json
 import os
 import subprocess
+import sys
+import threading
+from contextlib import contextmanager
+from time import monotonic
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
@@ -26,10 +30,56 @@ SURFACE = [
 AIR = ["geopotential", "u_component_of_wind", "v_component_of_wind", "temperature"]
 
 
+@contextmanager
+def stage(name, limit=180):
+    """Bound each read even if a native library is waiting on I/O."""
+    started = monotonic()
+    done = threading.Event()
+    print(f"Starting {name}", flush=True)
+
+    def monitor():
+        while not done.wait(15):
+            elapsed = int(monotonic() - started)
+            if elapsed >= limit:
+                print(
+                    f"Timeout after {elapsed}s during {name}. Completed dates are cached.",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                os._exit(124)
+            print(f"Waiting on {name} ({elapsed}s)", flush=True)
+
+    watcher = threading.Thread(target=monitor, daemon=True)
+    watcher.start()
+    try:
+        yield
+    finally:
+        done.set()
+        watcher.join()
+    print(f"Finished {name} ({monotonic() - started:.1f}s)", flush=True)
+
+
+_token_lock = threading.Lock()
+_cached = None
+
+
 def credentials():
+    global _cached
+    with _token_lock:
+        if _cached is None or _cached["expires_at"] <= datetime.now(UTC) + timedelta(
+            seconds=90
+        ):
+            _cached = _refresh()
+        return _cached.copy()
+
+
+def _refresh():
     # The access token stays in memory. Never send it to stdout, files or logs.
     token = subprocess.check_output(
-        ["gcloud", "auth", "print-access-token"], text=True
+        ["gcloud", "auth", "print-access-token", "--quiet"],
+        text=True,
+        timeout=30,
+        stdin=subprocess.DEVNULL,
     ).strip()
     if not token:
         raise RuntimeError("Cloud Shell authorization unavailable")
@@ -47,7 +97,8 @@ def store(upper):
         f"weathernext_3_0_0_{suffix}",
         prefix="zarr/predictions.zarr",
         credential_provider=credentials,
-        client_options=billing,
+        client_options={"timeout": "60s", "connect_timeout": "15s", **billing},
+        retry_config={"max_retries": 1, "retry_timeout": timedelta(seconds=90)},
     )
     return xr.open_zarr(
         ObjectStore(bucket, read_only=True),
@@ -77,18 +128,23 @@ def plan(day, offset, now):
 
 
 def select(ds, init, fields, steps, upper=False):
-    run = ds.sel(init_time=np.datetime64(init.replace(tzinfo=None), "s"))
-    if run.is_processed.item() != 1 or run.max_lead_hours.values != np.timedelta64(
-        360, "h"
-    ):
-        raise ValueError("Requested 12 UTC run is unavailable or incomplete")
+    kind = "ensemble" if upper else "surface"
+    with stage(f"{kind} cycle check"):
+        run = ds.sel(init_time=np.datetime64(init.replace(tzinfo=None), "s"))
+        if run.is_processed.item() != 1 or run.max_lead_hours.values != np.timedelta64(
+            360, "h"
+        ):
+            raise ValueError("Requested 12 UTC run is unavailable or incomplete")
     cell = run.sel(lat=POINT[0], lon=POINT[1] % 360, method="nearest")
     coords = {"lead_time": np.array(steps, dtype="timedelta64[h]")}
     if upper:
         coords["level"] = [850, 700]
         if cell.sizes.get("sample") != 64:
             raise ValueError("Expected 64 members")
-    data = cell[fields].sel(**coords).load()
+    data = cell[fields].sel(**coords)
+    for field in fields:
+        with stage(f"{kind} field {field}"):
+            data[field].load()
     if not all(np.isfinite(data[k].values).all() for k in fields):
         raise ValueError("Missing weather in selected grid cell")
     return data
@@ -180,7 +236,12 @@ def main():
         return
     os.umask(0o077)
     root.mkdir(parents=True, exist_ok=True)
-    surface, air = store(False), store(True)
+    with stage("Cloud Shell authorization", 45):
+        credentials()
+    with stage("surface store metadata"):
+        surface = store(False)
+    with stage("ensemble store metadata"):
+        air = store(True)
     for day, path in work:
         result = extract(surface, air, day, args.offset, now)
         result["retrieved_utc"] = _utc(datetime.now(UTC))

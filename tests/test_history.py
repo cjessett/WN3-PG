@@ -65,3 +65,39 @@ class HistoryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             extract(bad, fixture(True), DAY, 0, NOW)
         self.assertTrue(all(v is None for v in pressure_features(None).values()))
+
+
+class ProgressTests(unittest.TestCase):
+    def test_authorization_is_cached_and_hidden(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from unittest.mock import patch
+        from wn3pg import history
+
+        out = StringIO()
+        with (
+            patch.object(history, "_cached", None),
+            patch.object(
+                history.subprocess, "check_output", return_value="private-fixture"
+            ) as command,
+            redirect_stdout(out),
+        ):
+            with history.stage("authorization"):
+                history.credentials()
+                history.credentials()
+            self.assertEqual(command.call_count, 1)
+            self.assertEqual(command.call_args.kwargs["timeout"], 30)
+        self.assertNotIn("private-fixture", out.getvalue())
+        self.assertIn("Finished authorization", out.getvalue())
+
+    def test_read_failure_names_stage(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from wn3pg.history import stage
+
+        out = StringIO()
+        with redirect_stdout(out), self.assertRaises(ValueError):
+            with stage("sample"):
+                raise ValueError("unavailable")
+        self.assertIn("Starting sample", out.getvalue())
+        self.assertNotIn("Finished sample", out.getvalue())
