@@ -54,7 +54,7 @@ Because **historical training data** (reanalysis/archives) and **live inference 
 
 ## 4. Feature Engineering Strategy
 
-All weather features should be extracted per site cluster (grouping launches within a \~5 km radius, e.g., La Cumbre, Parma, Elings, Divide).
+Include personal tracks whose first valid fix is within 40 km of EJ Bowl, Skyport or VOR. The 40 km rule selects tracks for calibration. Within this area, weather features should be extracted per site cluster (grouping launches within a \~5 km radius, e.g., La Cumbre, Parma, Elings, Divide).
 
 * **Wind & Ridge Alignment:** 10 m surface wind, 850 hPa (ridge-top), and 700 hPa winds. Encode direction as $\sin(\theta)$ and $\cos(\theta)$ and compute cross-ridge vs. along-ridge components.
 * **Thermal & Stability Metrics:**

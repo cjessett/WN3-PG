@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from datetime import date
-from math import cos, hypot, radians, sin, tau
+from math import asin, cos, radians, sin, sqrt, tau
 from statistics import median
 
 from .hrrr import FEATURES
@@ -11,10 +11,16 @@ from .hrrr import FEATURES
 LAUNCHES = ((34.494, -119.703), (34.48, -119.68), (34.51, -119.77))
 
 
-def near_launch(lat, lon):
-    """Use a local tangent-plane approximation for a 5 km radius."""
-    return any(111.2 * hypot(lat - y, (lon - x) * cos(radians(y))) <= 5
-               for y, x in LAUNCHES)
+TRACK_RADIUS_KM = 40.0
+
+
+def launch_distance_km(lat, lon):
+    """Great-circle distance from the first fix to the nearest launch centre."""
+    def distance(y, x):
+        a = sin(radians(lat - y) / 2) ** 2
+        a += cos(radians(lat)) * cos(radians(y)) * sin(radians(lon - x) / 2) ** 2
+        return 2 * 6371.0088 * asin(sqrt(min(1.0, a)))
+    return min(distance(y, x) for y, x in LAUNCHES)
 
 
 def predictors(row):
@@ -37,9 +43,12 @@ def prepare(weather, labels, tracks):
     met, outcomes = _index(weather), _index(labels)
     groups = defaultdict(list)
     track_count = 0
+    distances = []
     for track in tracks:
         track_count += 1
-        if near_launch(track["launch_lat"], track["launch_lon"]):
+        distance = launch_distance_km(track["launch_lat"], track["launch_lon"])
+        if distance <= TRACK_RADIUS_KM:
+            distances.append(distance)
             groups[track["date"]].append(track)
 
     # Pre-2019 records are very sparse. Use identical complete cases for all
@@ -62,6 +71,7 @@ def prepare(weather, labels, tracks):
                  recorded_days=sum(r["has_flight"] for r in daily),
                  xc60_days=sum(r["xc60"] for r in daily),
                  triangle100_days=sum(r["triangle100"] for r in daily),
-                 tracks=track_count, local_tracks=sum(map(len, groups.values())),
+                 tracks=track_count, radius_km=TRACK_RADIUS_KM, local_tracks=len(distances),
+                 farthest_included_km=round(max(distances), 2) if distances else None,
                  local_dates=len(groups), matched_track_dates=len(personal))
     return daily, personal, audit

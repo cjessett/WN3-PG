@@ -1,4 +1,4 @@
-"""Leave-one-day-out checks for one launch cluster's M5 and M6 proxies.
+"""Leave-one-day-out checks for the pooled M5 and M6 proxies.
 
 Each target has its own matched days. Compare all three approaches on exactly
 those days, reserving at least ten training days per fold. Weather comes from

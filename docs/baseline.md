@@ -10,7 +10,7 @@ The inputs include weather through 3 pm on the day being scored. This is a study
 |---|---|---|
 | [Ridgecast](https://github.com/cjessett/ridgecast/tree/8534f90b6813d67949ef7ebfa2c5cb8937aef168) | 3,023 uploads from EJ Bowl, Skyport and VOR across 7,386 checked Pacific dates | A checked empty date means no recorded upload. Late submissions, sparse early reporting and pilot availability affect the target. |
 | [XC Forecaster HRRR](https://github.com/cjessett/xc-forecaster/tree/8d9de19cadab51cbed7eeb1d8f39f35c4178f304/hrrr) | 4,006 dates through December 19, 2026. Of 2,910 matched dates since 2019, 2,884 had all 12 features. | Complete cases contain 2,897 flights on 843 days, 190 days scoring at least 60 points and 27 days with a triangle of at least 100 km. |
-| Bundled IGC archive | 86 tracks. First fix within 5 km of any of three approximate launch centres retained 75 tracks on 74 days. | A flight can travel beyond the launch area. GPS peak altitude anywhere on a route and sustained net climb are pilot-specific proxies. |
+| Bundled IGC archive | All 86 tracks on 85 days fell within 40 km of EJ Bowl, Skyport or VOR. The farthest first fix was 38.4 km from its nearest centre. | A flight can travel beyond the launch area. GPS peak altitude anywhere on a route and sustained net climb are pilot-specific proxies. |
 | [Ridgecast WeatherNext exporter](https://github.com/cjessett/ridgecast/blob/d324c32e0c8079f2187b4c3afc8c914408c81e34/scripts/weathernext.py) | File reader tested on synthetic v1 fixtures only | Actual retrieval time is absent. Private forecast data did not enter this study. |
 
 All Stage 1 fits use the 12 [weather features](../wn3pg/hrrr.py), annual sine and cosine, and weekend indicator. For test year Y, training starts in 2019 and ends in Y−3. Y−2 selects the tree count by early stopping. Y−1 is reserved for Platt calibration of M1. The next test year advances every cutoff by one year. Keep fresh dates for future experiments since these results have been examined.
@@ -43,15 +43,15 @@ M3 predicts quantiles of the daily maximum recorded distance. M4 uses all report
 
 ## M5 and M6 · Personal calibration
 
-Leave one local day out, fit on the remaining 73 and repeat. On repeat-flight days use the highest peak and median of per-track climb quantiles. Each row gives mean absolute error. The median reference is recomputed inside each fold.
+Leave one local day out, fit on the remaining 84 and repeat. On repeat-flight days use the highest peak and median of per-track climb quantiles. Each row gives mean absolute error. The median reference is recomputed inside each fold.
 
 | Target | Raw weather | Personal median | Calibrated |
 |---|---:|---:|---:|
-| M5 · GPS peak, m | 282.0 | 299.3 | 266.9 |
-| M6 · Median climb, m/s | .482 | .165 | .154 |
-| M6 · p85 climb, m/s | .357 | .288 | .273 |
+| M5 · GPS peak, m | 334.5 | 385.0 | 317.1 |
+| M6 · Median climb, m/s | .545 | .173 | .177 |
+| M6 · p85 climb, m/s | .387 | .325 | .324 |
 
-M5 uses ridge regression on residuals from peak terrain plus boundary-layer depth. M6 fits increasing isotonic curves from peak dry convective velocity to climb quantiles. The tracks measure net gain over rolling 30-second windows with a 0.5 m/s floor. They include ridge lift and overlapping windows. The gains over personal medians are modest. Check local thermalling segments before publishing estimates.
+M5 uses ridge regression on residuals from peak terrain plus boundary-layer depth. M6 fits increasing isotonic curves from peak dry convective velocity to climb quantiles. The tracks measure net gain over rolling 30-second windows with a 0.5 m/s floor. They include ridge lift and overlapping windows. The 40 km radius adds 11 tracks, including Pine Mountain. All 85 dates use the same Santa Barbara HRRR point in this first comparison. Different launch elevations and weather can increase the errors. The median climb model now trails the personal median and the upper quantile barely improves on it. Both still beat the raw weather estimate. Match each launch to its own weather and check local thermalling segments before publishing estimates.
 
 ## Reproduce
 

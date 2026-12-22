@@ -11,9 +11,11 @@
     "xc60_days": 190,
     "triangle100_days": 27,
     "tracks": 86,
-    "local_tracks": 75,
-    "local_dates": 74,
-    "matched_track_dates": 74
+    "radius_km": 40.0,
+    "local_tracks": 86,
+    "farthest_included_km": 38.4,
+    "local_dates": 85,
+    "matched_track_dates": 85
   },
   "annual": {
     "2024": {
@@ -844,33 +846,33 @@
   },
   "personal": {
     "max_alt_msl_m": {
-      "days": 74,
+      "days": 85,
       "skipped_days": 0,
       "method": "ridge_residual",
       "proxy": "ceiling_m",
-      "raw_mae": 282.0037763440931,
-      "median_mae": 299.3378378378378,
-      "calibrated_mae": 266.85468535058556,
+      "raw_mae": 334.5234769933364,
+      "median_mae": 384.98823529411766,
+      "calibrated_mae": 317.0694068117704,
       "beats_both": true
     },
     "climb_p50_mps": {
-      "days": 74,
+      "days": 85,
       "skipped_days": 0,
       "method": "isotonic",
       "proxy": "wstar_mps",
-      "raw_mae": 0.4821643024551781,
-      "median_mae": 0.16546062191223476,
-      "calibrated_mae": 0.15415011793029687,
-      "beats_both": true
+      "raw_mae": 0.5445930656912576,
+      "median_mae": 0.17290322580645157,
+      "calibrated_mae": 0.17658170253843605,
+      "beats_both": false
     },
     "climb_p85_mps": {
-      "days": 74,
+      "days": 85,
       "skipped_days": 0,
       "method": "isotonic",
       "proxy": "wstar_mps",
-      "raw_mae": 0.3571648123735502,
-      "median_mae": 0.28844594594594597,
-      "calibrated_mae": 0.2732146058321258,
+      "raw_mae": 0.38685259110605036,
+      "median_mae": 0.3254313725490196,
+      "calibrated_mae": 0.3236615226923525,
       "beats_both": true
     }
   }
