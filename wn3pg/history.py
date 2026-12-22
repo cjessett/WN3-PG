@@ -76,7 +76,7 @@ def credentials():
 
 
 def _refresh():
-    if cloud_cache.enabled() or os.getenv("CLOUD_RUN_JOB") in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west"):
+    if cloud_cache.enabled() or os.getenv("CLOUD_RUN_JOB") in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west", "wn3pg-synoptic"):
         return cloud_cache.refresh_source()
     # The access token stays in memory. Never send it to stdout, files or logs.
     token = subprocess.check_output(
@@ -159,7 +159,7 @@ class MissingWeather(UnavailableCycle):
     """A required grid value is nonfinite on two reads."""
 
 
-def select(ds, init, fields, steps, upper=False, checkpoint=None, *, longitudes=None, latitude=POINT[0]):
+def select(ds, init, fields, steps, upper=False, checkpoint=None, *, longitudes=None, latitude=POINT[0], levels=None):
     kind = "ensemble" if upper else "surface"
     stamp = np.datetime64(init.replace(tzinfo=None), "s")
     if stamp not in ds.indexes["init_time"]:
@@ -174,7 +174,7 @@ def select(ds, init, fields, steps, upper=False, checkpoint=None, *, longitudes=
     cell = run.sel(lat=latitude, lon=POINT[1] % 360 if longitudes is None else longitudes, method="nearest")
     coords = {"lead_time": np.array(steps, dtype="timedelta64[h]")}
     if upper:
-        coords["level"] = [850, 700]
+        coords["level"] = [850, 700] if levels is None else levels
         if cell.sizes.get("sample") != 64:
             raise ValueError("Expected 64 members")
     data = cell[fields].sel(**coords)

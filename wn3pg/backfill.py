@@ -5,7 +5,7 @@ import os
 from datetime import UTC, date, datetime, timedelta
 from time import monotonic
 
-from . import cloud_cache, corridor
+from . import cloud_cache, corridor, synoptic
 from .history import MissingWeather, UnavailableCycle, extract, store
 
 PREFIX = "wn3pg/history-v1/"
@@ -22,8 +22,8 @@ def targets():
         day -= timedelta(days=1)
 
 
-def run(bucket, limit=20, *, route=False, west=False):
-    route = route or west
+def run(bucket, limit=20, *, route=False, west=False, upper_only=False):
+    route = route or west or upper_only
     if limit not in ((20, 3600) if route else LIMITS):
         raise ValueError(f"Expected a batch size in {LIMITS}")
     started = monotonic()
@@ -35,7 +35,11 @@ def run(bucket, limit=20, *, route=False, west=False):
     output = PREFIX
     known = set(originals)
     if route:
-        output = corridor.WEST_PREFIX if west else corridor.PREFIX
+        output = (
+            synoptic.PREFIX
+            if upper_only
+            else (corridor.WEST_PREFIX if west else corridor.PREFIX)
+        )
         known = {
             blob.name.removeprefix(output)
             for blob in bucket.list_blobs(prefix=output, delimiter="/")
@@ -43,7 +47,7 @@ def run(bucket, limit=20, *, route=False, west=False):
         if sum(name in originals for name, _, _ in targets()) != 3573:
             raise RuntimeError("Expected the verified 3573 SB samples")
         if limit == 3600 and not any(name in known for name, _, _ in targets()):
-            raise RuntimeError("Complete a corridor pilot before finish")
+            raise RuntimeError("Complete a corridor or synoptic pilot before finish")
     pending = [
         row
         for row in targets()
@@ -62,8 +66,8 @@ def run(bucket, limit=20, *, route=False, west=False):
     reasons = {}
     streak = 0
     if batch:
-        surface, air = store(False), store(True)
-        if route:
+        surface, air = None if upper_only else store(False), store(True)
+        if route and not upper_only:
             locate = corridor.west_geometry if west else corridor.additional
             geometry = (
                 locate(surface, "surface"),
@@ -78,7 +82,9 @@ def run(bucket, limit=20, *, route=False, west=False):
             )
         print(f"Backfill reading {name}", flush=True)
         try:
-            if route:
+            if upper_only:
+                record = synoptic.extract(air, day, offset, datetime.now(UTC))
+            elif route:
                 sb = json.loads(originals[name].download_as_bytes())
                 record = corridor.extract(
                     surface,
@@ -127,7 +133,7 @@ def run(bucket, limit=20, *, route=False, west=False):
 
 if __name__ == "__main__":
     job = os.getenv("CLOUD_RUN_JOB")
-    if job not in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west"):
+    if job not in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west", "wn3pg-synoptic"):
         raise SystemExit("Use bash scripts/cloud-pilot.sh backfill")
     report = "wn3pg/reports/" + os.environ["BATCH_ID"] + ".json"
     bucket = cloud_cache.bucket()
@@ -137,6 +143,7 @@ if __name__ == "__main__":
             int(os.environ.get("BATCH_LIMIT", "20")),
             route=job == "wn3pg-corridor",
             west=job == "wn3pg-west",
+            upper_only=job == "wn3pg-synoptic",
         )
     )
     print("Backfill", summary)
