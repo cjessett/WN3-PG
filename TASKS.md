@@ -8,7 +8,7 @@ Ten tasks are complete. See the [launch replay](docs/launch-replay.md), [track a
 
 1. **W6** defines common features from issued profiles. Test with synthetic exports now and private snapshots once available.
 2. **D3** audits participation and missing labels for M1.
-3. **W4** measures the added value of corridor weather and afternoon changes.
+3. **W4** needs matched corridor forecasts for prospective evaluation.
 4. **W7** checks time-matched IFS and GFS disagreement.
 
 Keep both triangle classes combined. Capture real WN3 snapshots privately before evaluating lead-specific performance.
@@ -27,7 +27,7 @@ Pick one ready ID, use branch `task/<ID>`, and name the ID and owner in the draf
 | B2 | Done | J1 | calibration.py | Score M5 and M6 by held-out day against physical proxies, require lower MAE to advance. |
 | W2 | Done | — | wn3.py | Read local Ridgecast WeatherNext 3 exports, retain initialization and valid times, leads and missing profiles. Test partial days and daylight saving. |
 | W3 | Done | — | replay.py | Inventory actual archived HRRR/RRFS forecasts by run, availability and lead. Check an issued field at 0, 24 and 48 h decision offsets, flag unavailable leads and reject future data. |
-| W4 | Ready | — | corridor.py | Extract matched coastal and inland gradients, morning stability change and afternoon wind growth. Report coverage and missing fields by year. |
+| W4 | In progress | — | exceptional.py | [Six-site analysis and WN3 changes](docs/exceptional.md) tested. Next compare issued corridor forecasts with the local model on matched future dates. |
 | D3 | Ready | — | audit.py | Quantify participation bias and reporting gaps by month, launch and year. Compare zeros with unknowns and identify score anomalies. |
 | W5 | Done | W2 | snapshots.py | Save private timestamped WN3 snapshots with actual retrieval time and deduplicate repeated runs. Test date and lead coverage on fixtures. |
 | W6 | In progress | W2 W3 | harmonize.py | [Point extractor](docs/wn3-history.md) and pressure calculations tested on fixtures. Dec 6 private read confirmed all eight features. All 20 pairs complete. Wind cancellation audited. Compare candidate features on held-out dates and validate matched issued forecasts before transfer. |

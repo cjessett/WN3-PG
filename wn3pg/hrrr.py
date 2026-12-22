@@ -43,7 +43,7 @@ _UNITS = {
 }
 
 
-def _samples(day, rows, source):
+def _samples(day, rows, source, point="santa_barbara"):
     """Index by local hour or pressure. Reject mixed sites, units and dates."""
     surface = source == "hrrr_sfc_anl"
     samples = {}
@@ -53,7 +53,7 @@ def _samples(day, rows, source):
         if t.utcoffset() is None or t.minute or t.second or t.microsecond:
             raise ValueError(f"{day} expected offset-aware hourly samples")
         local = t.astimezone(PACIFIC)
-        if (local.date() != day or row["point_id"] != "santa_barbara"
+        if (local.date() != day or row["point_id"] != point
                 or row["source"] != source or row["unit"] != _UNITS[name]
                 or (not surface and local.hour != 11)):
             raise ValueError(f"{day} mismatched HRRR sample for {name}")
