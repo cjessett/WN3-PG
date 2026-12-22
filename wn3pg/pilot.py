@@ -79,7 +79,9 @@ def main():
                 continue
             print(f"Reading {d} d{o}", flush=True)
             now = datetime.now(UTC)
-            result = extract(surface, air, date.fromisoformat(d), o, now)
+            result = extract(
+                surface, air, date.fromisoformat(d), o, now, path.with_suffix(".fields")
+            )
             result["retrieved_utc"] = datetime.now(UTC).isoformat()
             rows[d, o] = errors(result, d, o)
             tmp = path.with_suffix(".tmp")

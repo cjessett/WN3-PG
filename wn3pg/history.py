@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .field_cache import load_field
 from .harmonize import pressure_features
 from .hrrr import PACIFIC
 from .wn3 import _utc
@@ -42,7 +43,7 @@ def stage(name, limit=180):
             elapsed = int(monotonic() - started)
             if elapsed >= limit:
                 print(
-                    f"Timeout after {elapsed}s during {name}. Completed dates are cached.",
+                    f"Timeout after {elapsed}s during {name}. Completed fields and dates are cached.",
                     file=sys.stderr,
                     flush=True,
                 )
@@ -97,7 +98,7 @@ def store(upper):
         f"weathernext_3_0_0_{suffix}",
         prefix="zarr/predictions.zarr",
         credential_provider=credentials,
-        client_options={"timeout": "60s", "connect_timeout": "15s", **billing},
+        client_options={"timeout": "120s", "connect_timeout": "15s", **billing},
         retry_config={"max_retries": 1, "retry_timeout": timedelta(seconds=90)},
     )
     return xr.open_zarr(
@@ -127,7 +128,7 @@ def plan(day, offset, now):
     return init, valid, leads, steps
 
 
-def select(ds, init, fields, steps, upper=False):
+def select(ds, init, fields, steps, upper=False, checkpoint=None):
     kind = "ensemble" if upper else "surface"
     with stage(f"{kind} cycle check"):
         run = ds.sel(init_time=np.datetime64(init.replace(tzinfo=None), "s"))
@@ -143,17 +144,17 @@ def select(ds, init, fields, steps, upper=False):
             raise ValueError("Expected 64 members")
     data = cell[fields].sel(**coords)
     for field in fields:
-        with stage(f"{kind} field {field}"):
-            data[field].load()
+        values = load_field(data[field], f"{kind} field {field}", stage, checkpoint)
+        data[field] = (data[field].dims, values)
     if not all(np.isfinite(data[k].values).all() for k in fields):
         raise ValueError("Missing weather in selected grid cell")
     return data
 
 
-def extract(surface, air, day, offset, now):
+def extract(surface, air, day, offset, now, checkpoint=None):
     init, valid, leads, steps = plan(day, offset, now)
-    ground = select(surface, init, SURFACE, list(leads.values()))
-    upper = select(air, init, AIR, steps, True)
+    ground = select(surface, init, SURFACE, list(leads.values()), checkpoint=checkpoint)
+    upper = select(air, init, AIR, steps, True, checkpoint=checkpoint)
     mean = upper.mean("sample", skipna=False)
     rows = []
     for i, (hour, lead) in enumerate(leads.items()):
@@ -243,7 +244,9 @@ def main():
     with stage("ensemble store metadata"):
         air = store(True)
     for day, path in work:
-        result = extract(surface, air, day, args.offset, now)
+        result = extract(
+            surface, air, day, args.offset, now, path.with_suffix(".fields")
+        )
         result["retrieved_utc"] = _utc(datetime.now(UTC))
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(result, allow_nan=False, separators=(",", ":")))
