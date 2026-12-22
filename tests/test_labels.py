@@ -38,7 +38,7 @@ class LabelsTest(unittest.TestCase):
         })
         self.assertEqual(rows, [{
             "date": "2026-01-04", "flight_count": 0, "has_flight": 0, "xc60": 0,
-            "triangle100": 0, "top_km": None, "top_route": None,
+            "triangle100": 0, "free100": 0, "top_km": None, "top_route": None,
             "top_triangle": None, "launch_minutes": [], "launch_p10_min": None, "launch_p50_min": None,
         }])
 
@@ -57,6 +57,7 @@ class LabelsTest(unittest.TestCase):
         self.assertEqual(first["top_km"], 110)
         self.assertEqual(first["top_route"], "FREE_TRIANGLE")
         self.assertEqual(first["triangle100"], 1)
+        self.assertEqual(first["free100"], 1)
         self.assertAlmostEqual(first["launch_p10_min"], 642.5)
         self.assertAlmostEqual(first["launch_p50_min"], 810.5)
         self.assertEqual(second["launch_p10_min"], 660)

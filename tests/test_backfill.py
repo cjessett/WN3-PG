@@ -107,3 +107,22 @@ class BatchTests(unittest.TestCase):
         self.names.update(b.corridor.PREFIX + name for name, *_ in rows)
         self.assertEqual(b.run(self.bucket, 3600, route=True)["attempted"], 0)
         store.assert_not_called()
+
+    @patch("builtins.print")
+    @patch.object(b.corridor, "extract", return_value={})
+    @patch.object(b.corridor, "west_geometry", return_value=[240.0])
+    @patch.object(b, "store")
+    def test_west_is_independent(self, store, geometry, extract, log):
+        rows = list(b.targets())[:3573]
+        self.names.update(b.PREFIX + name for name, *_ in rows)
+        self.names.update(b.corridor.PREFIX + name for name, *_ in rows)
+        self.bucket.list_blobs.side_effect = lambda prefix, delimiter: [
+            SimpleNamespace(name=n, download_as_bytes=lambda: b"{}")
+            for n in self.names if n.startswith(prefix)
+        ]
+        with self.assertRaisesRegex(RuntimeError, "pilot"):
+            b.run(self.bucket, 3600, west=True)
+        self.assertEqual(b.run(self.bucket, west=True)["saved"], 20)
+        self.assertEqual(extract.call_count, 20)
+        self.assertTrue(extract.call_args.kwargs["west"])
+        self.assertIn(b.corridor.WEST_PREFIX + rows[0][0], self.names)

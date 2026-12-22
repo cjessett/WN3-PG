@@ -97,6 +97,7 @@ def _summarize(day, flights):
         "has_flight": int(bool(flights)),
         "xc60": int(any(f.points >= 60 for f in flights)),
         "triangle100": int(any(f.route in TRIANGLES and f.km >= 100 for f in flights)),
+        "free100": int(any(f.route == "FREE_FLIGHT" and f.km >= 100 for f in flights)),
         "top_km": max((f.km for f in flights), default=None),
         "top_route": best.route if best else None,
         "top_triangle": int(best.route in TRIANGLES) if best else None,

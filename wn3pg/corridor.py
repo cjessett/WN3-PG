@@ -1,4 +1,4 @@
-"""Extract unique WN3 cells east of SB and reduce matched member trajectories."""
+"""Extract unique WN3 cells and reduce matched member trajectories."""
 
 import numpy as np
 from .history import POINT, AIR, SOLAR, plan, select
@@ -19,6 +19,31 @@ GRID = {
     "air": [-119.75, -119.75, -119.5, -119.5, -119.5, -119.25],
 }
 PREFIX = "wn3pg/corridor-v1/"
+WEST_PREFIX = "wn3pg/west-v1/"
+# Explicit regional grid centres. Inland is a surface contrast only.
+WEST_GRID = {
+    "surface": [-119.7, -119.8, -119.9, -120.1, -120.2, -120.5],
+    "air": [-119.75, -120.0, -120.25, -120.5],
+    "inland": [34.6, -120.1],
+}
+DEW = "dewpoint_temperature_2m_mean"
+
+
+def west_geometry(ds, kind):
+    lons = WEST_GRID[kind][1:]
+    chosen = ds.sel(lat=34.5, lon=np.array(lons) % 360, method="nearest")
+    if not np.isclose(chosen.lat.item(), 34.5) or not np.allclose(
+        chosen.lon.values - 360, lons, rtol=0, atol=0.0001
+    ):
+        raise ValueError("Unexpected western grid")
+    if kind == "surface":
+        lat, lon = WEST_GRID["inland"]
+        cell = ds.sel(lat=lat, lon=lon % 360, method="nearest")
+        if not np.allclose(
+            [cell.lat.item(), cell.lon.item() - 360], [lat, lon], rtol=0, atol=0.0001
+        ):
+            raise ValueError("Unexpected valley grid")
+    return chosen.lon.values.tolist()
 
 
 def additional(ds, kind):
@@ -33,7 +58,7 @@ def additional(ds, kind):
     return list(dict.fromkeys(x for _, x in cells))[1:]
 
 
-def summarize(surface, columns, leads):
+def summarize(surface, columns, leads, *, west=False):
     # Rows in each surface field are distinct cells, columns are 08–15 Pacific.
     t, v, sun = (np.asarray(surface[k], float) for k in SURFACE_KEYS)
     out = dict(
@@ -42,6 +67,8 @@ def summarize(surface, columns, leads):
         max_surface_growth=float(max(v[:, 7] - v[:, 3])),
         min_solar_sum=float(min(sun[:, 3:].sum(axis=1))),
     )
+    if west:
+        out["conception_minus_sb_temp"] = out.pop("ojai_minus_sb_temp")
     light = np.ones(64, dtype=bool)
     for hour in (11, 12, 15):
         lapse = []
@@ -65,6 +92,13 @@ def summarize(surface, columns, leads):
             u, v = uv[:, 0], uv[:, 1]
             speed = np.hypot(u, v)
             along = u * np.sin(RIDGE) + v * np.cos(RIDGE)
+            if west:
+                out[f"eastbound_p85_{level}_{hour}"] = float(
+                    np.quantile((-along).max(axis=0), 0.85)
+                )
+                out[f"along_difference_{level}_{hour}"] = float(
+                    (along[-1] - along[0]).mean()
+                )
             light &= np.all(speed <= limit, axis=0)
             out[f"worst_speed_{level}_{hour}"] = float(speed.mean(axis=1).max())
             out[f"speed_range_{level}_{hour}"] = float(np.ptp(speed.mean(axis=1)))
@@ -82,7 +116,7 @@ def summarize(surface, columns, leads):
     return out
 
 
-def extract(surface, air, day, offset, now, sb, geometry):
+def extract(surface, air, day, offset, now, sb, geometry, *, west=False):
     init, valid, leads, steps = plan(day, offset, now)
     if (
         sb["date"] != str(day)
@@ -97,7 +131,11 @@ def extract(surface, air, day, offset, now, sb, geometry):
     ):
         raise ValueError("Mismatched SB cache")
     ground = select(
-        surface, init, list(SURFACE_KEYS), list(leads.values()), longitudes=geometry[0]
+        surface,
+        init,
+        list(SURFACE_KEYS) + ([DEW] if west else []),
+        list(leads.values()),
+        longitudes=geometry[0],
     )
     upper = select(air, init, AIR, steps, True, longitudes=geometry[1])
     fields = {
@@ -124,12 +162,33 @@ def extract(surface, air, day, offset, now, sb, geometry):
                 },
             )
         )
+    features = summarize(fields, columns, leads, west=west)
+    if west:
+        lat, lon = WEST_GRID["inland"]
+        inland = select(
+            surface,
+            init,
+            [SURFACE_KEYS[0], DEW],
+            list(leads.values()),
+            latitude=lat,
+            longitudes=lon % 360,
+        )
+        coast = ground.isel(lon=WEST_GRID["surface"].index(lon) - 1)
+        for hour in (8, 11, 15):
+            for k in (SURFACE_KEYS[0], DEW):
+                features[f"valley_minus_coast_{k}_{hour}"] = float(
+                    (inland[k] - coast[k]).isel(lead_time=hour - 8).item()
+                )
+            features[f"sb_dew_minus_west_{hour}"] = float(
+                sb["rows"][hour - 8]["surface"][DEW]
+                - ground[DEW].isel(lon=-1, lead_time=hour - 8).item()
+            )
     return dict(
-        format="wn3pg-corridor-v1",
+        format="wn3pg-west-v1" if west else "wn3pg-corridor-v1",
         date=str(day),
         offset_days=offset,
         init_utc=sb["init_utc"],
-        grid=GRID,
-        features=summarize(fields, columns, leads),
+        grid=WEST_GRID if west else GRID,
+        features=features,
         source=sb["source"],
     )

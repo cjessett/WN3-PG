@@ -22,7 +22,8 @@ def targets():
         day -= timedelta(days=1)
 
 
-def run(bucket, limit=20, *, route=False):
+def run(bucket, limit=20, *, route=False, west=False):
+    route = route or west
     if limit not in ((20, 3600) if route else LIMITS):
         raise ValueError(f"Expected a batch size in {LIMITS}")
     started = monotonic()
@@ -34,7 +35,7 @@ def run(bucket, limit=20, *, route=False):
     output = PREFIX
     known = set(originals)
     if route:
-        output = corridor.PREFIX
+        output = corridor.WEST_PREFIX if west else corridor.PREFIX
         known = {
             blob.name.removeprefix(output)
             for blob in bucket.list_blobs(prefix=output, delimiter="/")
@@ -63,9 +64,10 @@ def run(bucket, limit=20, *, route=False):
     if batch:
         surface, air = store(False), store(True)
         if route:
+            locate = corridor.west_geometry if west else corridor.additional
             geometry = (
-                corridor.additional(surface, "surface"),
-                corridor.additional(air, "air"),
+                locate(surface, "surface"),
+                locate(air, "air"),
             )
             print("Unique extra longitudes", geometry, flush=True)
     for index, (name, day, offset) in enumerate(batch):
@@ -79,7 +81,14 @@ def run(bucket, limit=20, *, route=False):
             if route:
                 sb = json.loads(originals[name].download_as_bytes())
                 record = corridor.extract(
-                    surface, air, day, offset, datetime.now(UTC), sb, geometry
+                    surface,
+                    air,
+                    day,
+                    offset,
+                    datetime.now(UTC),
+                    sb,
+                    geometry,
+                    west=west,
                 )
             else:
                 record = extract(surface, air, day, offset, datetime.now(UTC))
@@ -118,7 +127,7 @@ def run(bucket, limit=20, *, route=False):
 
 if __name__ == "__main__":
     job = os.getenv("CLOUD_RUN_JOB")
-    if job not in ("wn3pg-backfill", "wn3pg-corridor"):
+    if job not in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west"):
         raise SystemExit("Use bash scripts/cloud-pilot.sh backfill")
     report = "wn3pg/reports/" + os.environ["BATCH_ID"] + ".json"
     bucket = cloud_cache.bucket()
@@ -127,6 +136,7 @@ if __name__ == "__main__":
             bucket,
             int(os.environ.get("BATCH_LIMIT", "20")),
             route=job == "wn3pg-corridor",
+            west=job == "wn3pg-west",
         )
     )
     print("Backfill", summary)

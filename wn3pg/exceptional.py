@@ -95,12 +95,12 @@ def corridor(day, sites):
     )
 
 
-def screen(parts, mode, target="xc60"):
+def screen(parts, mode, target="xc60", outcome="triangle100"):
     train, stop, cal, test = [samples(p, mode, target) for p in parts]
     model = _fit(train, stop)
     threshold = np.quantile(model.predict(cal[0], num_threads=1), 0.9)
     scores = model.predict(test[0], num_threads=1)
-    y = np.asarray([r["triangle100"] for r, _ in parts[3]])
+    y = np.asarray([r[outcome] for r, _ in parts[3]])
     flagged = scores >= threshold
     return dict(
         iterations=model.best_iteration,
@@ -110,15 +110,23 @@ def screen(parts, mode, target="xc60"):
                 int((scores >= score).sum()),
             ]
             for (label, _), score in zip(parts[3], scores)
-            if label["triangle100"]
+            if label[outcome]
         },
         n=len(y),
         events=int(y.sum()),
         flags=int(flagged.sum()),
         hits=int(y[flagged].sum()),
-        triangle_auc=float(roc_auc_score(y, scores)),
-        ap=float(average_precision_score(y, scores)),
-        target_auc=float(roc_auc_score(test[1], scores)),
+        **{
+            ("triangle_auc" if outcome == "triangle100" else "free_auc"): float(
+                roc_auc_score(y, scores)
+            )
+            if len(np.unique(y)) == 2
+            else None
+        },
+        ap=float(average_precision_score(y, scores)) if y.any() else None,
+        target_auc=float(roc_auc_score(test[1], scores))
+        if len(np.unique(test[1])) == 2
+        else None,
         unique=int(len(np.unique(scores))),
     )
 

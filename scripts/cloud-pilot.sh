@@ -25,15 +25,20 @@ if [[ "$mode" == corridor || "$mode" == corridor-status || "$mode" == corridor-l
   prefix=corridor-
   mode=${mode#corridor-}
 fi
+if [[ "$mode" == west || "$mode" == west-status || "$mode" == west-logs ]]; then
+  job=wn3pg-west
+  prefix=west-
+  mode=${mode#west-}
+fi
 case "$mode" in
-  corridor)
+  corridor|west)
     limit=20
     if [[ $# == 2 && "$2" == finish ]]; then
       limit=3600
       finish=yes
       timeout=43200
     elif (( $# != 1 )); then
-      echo 'Use corridor or corridor finish' >&2
+      echo "Use $mode or $mode finish" >&2
       exit 2
     fi
     mode=cloud-build
@@ -56,7 +61,7 @@ case "$mode" in
   logs) exec gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="'"$job"'"' --project="$project" --limit=35 --format='value(timestamp,textPayload)' ;;
   status) exec gcloud run jobs executions list --job="$job" "${flags[@]}" --limit=5 ;;
   run|cloud-build|results) ;;
-  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results|backfill|backfill-status|backfill-logs|corridor [finish]|corridor-status|corridor-logs]' >&2; exit 2 ;;
+  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results|backfill|backfill-status|backfill-logs|corridor [finish]|corridor-status|corridor-logs|west [finish]|west-status|west-logs]' >&2; exit 2 ;;
 esac
 if [[ "$finish" == yes ]]; then
   gcloud run jobs executions list --job="$job" "${flags[@]}" --format=json | python3 -c '

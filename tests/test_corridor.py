@@ -35,3 +35,40 @@ class CorridorTests(unittest.TestCase):
     def test_bad_grid(self):
         with self.assertRaises(ValueError):
             c.additional(fixture(True), "air")
+
+    def test_west(self):
+        from wn3pg.corridor_validation import matched
+
+        def west(upper):
+            lons = sorted(
+                lon % 360 for lon in c.WEST_GRID["air" if upper else "surface"]
+            )
+            return (
+                fixture(upper)
+                .isel(lon=[0] * len(lons), lat=[0, 0])
+                .assign_coords(lon=lons, lat=[34.5, 34.6])
+            )
+
+        s, a = west(False), west(True)
+        s.temperature_2m_mean.values[:, :, 1, :] += 6
+        sb = history.extract(s, a, DAY, 0, NOW)
+        geometry = c.west_geometry(s, "surface"), c.west_geometry(a, "air")
+        self.assertEqual(list(map(len, geometry)), [5, 3])
+        a.temperature.values[:, :, :, -1, ...] = float("nan")
+        result = c.extract(s, a, DAY, 0, NOW, sb, geometry, west=True)
+        f = result["features"]
+        self.assertEqual(f["valley_minus_coast_temperature_2m_mean_11"], 6)
+        self.assertNotIn("ojai_minus_sb_temp", f)
+        self.assertLess(f["eastbound_p85_850_15"], 0)
+        east = dict(
+            result, grid=c.GRID, format="wn3pg-corridor-v1", features={"east": 12}
+        )
+        records = {"corridor": east, "west": result}
+        x = matched(sb, records, DAY, 0, {})
+        self.assertEqual(
+            x["combined"],
+            x["vector"][:-3] + [12] + [f[k] for k in sorted(f)] + x["calendar"],
+        )
+        result["offset_days"] = 1
+        with self.assertRaises(ValueError):
+            matched(sb, records, DAY, 0, {})

@@ -30,6 +30,7 @@ case "$*" in
     test ! -e "$3/data"
     exit "$BUILD_CODE" ;;
   'run jobs deploy wn3pg-pilot '*|'run jobs execute wn3pg-pilot '*|'storage rsync '*) ;;
+  'run jobs deploy wn3pg-west '*|'run jobs execute wn3pg-west '*) ;;
   'run jobs deploy wn3pg-corridor '*|'run jobs execute wn3pg-corridor '*) ;;
   'run jobs deploy wn3pg-backfill '*|'run jobs execute wn3pg-backfill '*|'storage cat '*'/wn3pg/reports/'*.json) ;;
   *) exit 4 ;;
@@ -82,3 +83,9 @@ if grep -Eq '^storage rsync' "$LOG"; then exit 1; fi
 bash scripts/cloud-pilot.sh corridor finish
 grep -q '^run jobs deploy wn3pg-corridor .*BATCH_LIMIT=3600 .*--task-timeout=43200s' "$LOG"
 grep -q '^run jobs execute wn3pg-corridor .*--async' "$LOG"
+: > "$LOG"
+bash scripts/cloud-pilot.sh west
+bash scripts/cloud-pilot.sh west finish
+grep -q '^run jobs deploy wn3pg-west .*BATCH_LIMIT=20 ' "$LOG"
+grep -q '^run jobs execute wn3pg-west .*--async' "$LOG"
+if grep -Eq 'wn3pg-corridor|storage rsync' "$LOG"; then exit 1; fi
