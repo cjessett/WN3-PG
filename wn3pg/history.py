@@ -76,7 +76,7 @@ def credentials():
 
 
 def _refresh():
-    if cloud_cache.enabled() or os.getenv("CLOUD_RUN_JOB") == "wn3pg-backfill":
+    if cloud_cache.enabled() or os.getenv("CLOUD_RUN_JOB") in ("wn3pg-backfill", "wn3pg-corridor"):
         return cloud_cache.refresh_source()
     # The access token stays in memory. Never send it to stdout, files or logs.
     token = subprocess.check_output(
@@ -159,7 +159,7 @@ class MissingWeather(UnavailableCycle):
     """A required grid value is nonfinite on two reads."""
 
 
-def select(ds, init, fields, steps, upper=False, checkpoint=None):
+def select(ds, init, fields, steps, upper=False, checkpoint=None, *, longitudes=None):
     kind = "ensemble" if upper else "surface"
     stamp = np.datetime64(init.replace(tzinfo=None), "s")
     if stamp not in ds.indexes["init_time"]:
@@ -171,7 +171,7 @@ def select(ds, init, fields, steps, upper=False, checkpoint=None):
         360, "h"
     ):
         raise UnavailableCycle("Requested 12 UTC run is unavailable or incomplete")
-    cell = run.sel(lat=POINT[0], lon=POINT[1] % 360, method="nearest")
+    cell = run.sel(lat=POINT[0], lon=POINT[1] % 360 if longitudes is None else longitudes, method="nearest")
     coords = {"lead_time": np.array(steps, dtype="timedelta64[h]")}
     if upper:
         coords["level"] = [850, 700]

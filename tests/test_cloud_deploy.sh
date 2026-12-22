@@ -30,6 +30,7 @@ case "$*" in
     test ! -e "$3/data"
     exit "$BUILD_CODE" ;;
   'run jobs deploy wn3pg-pilot '*|'run jobs execute wn3pg-pilot '*|'storage rsync '*) ;;
+  'run jobs deploy wn3pg-corridor '*|'run jobs execute wn3pg-corridor '*) ;;
   'run jobs deploy wn3pg-backfill '*|'run jobs execute wn3pg-backfill '*|'storage cat '*'/wn3pg/reports/'*.json) ;;
   *) exit 4 ;;
 esac
@@ -73,3 +74,11 @@ EXECUTIONS='[{"status":{"completionTime":"2026-12-22T08:00:00Z"}}]' bash scripts
 grep -q '^run jobs deploy wn3pg-backfill .*BATCH_LIMIT=3200 .*--task-timeout=18000s .*--max-retries=0' "$LOG"
 grep -q '^run jobs execute wn3pg-backfill .*--async' "$LOG"
 if grep -q '^storage cat' "$LOG"; then exit 1; fi
+: > "$LOG"
+bash scripts/cloud-pilot.sh corridor
+grep -q '^run jobs deploy wn3pg-corridor .*BATCH_LIMIT=20 ' "$LOG"
+grep -q '^run jobs execute wn3pg-corridor .*--wait' "$LOG"
+if grep -Eq '^storage rsync' "$LOG"; then exit 1; fi
+bash scripts/cloud-pilot.sh corridor finish
+grep -q '^run jobs deploy wn3pg-corridor .*BATCH_LIMIT=3600 .*--task-timeout=43200s' "$LOG"
+grep -q '^run jobs execute wn3pg-corridor .*--async' "$LOG"

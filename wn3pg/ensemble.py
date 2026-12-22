@@ -9,13 +9,15 @@ import numpy as np
 from .hrrr import RIDGE
 
 
-def components(native, lead, level):
+def components(
+    native, lead, level, *, fields=("u_component_of_wind", "v_component_of_wind")
+):
     """Interpolate component pairs for each member before taking its speed."""
     levels, steps = native["levels_hpa"], native["leads"]
     lo = lead // 6 * 6
     hi = lo + 6 if lead != lo else lo
     uv = []
-    for component in ("u_component_of_wind", "v_component_of_wind"):
+    for component in fields:
         a = np.asarray(native["fields"][component], dtype=float)
         if a.shape != (len(steps), len(levels), 64):
             raise ValueError("Expected 64 members at each lead and pressure level")
@@ -24,7 +26,7 @@ def components(native, lead, level):
             x[steps.index(hi)] - x[steps.index(lo)]
         )
         if not np.isfinite(v).all():
-            raise ValueError("Incomplete member winds")
+            raise ValueError("Incomplete member winds or profile")
         uv.append(v)
     u, v = uv
     return u, v

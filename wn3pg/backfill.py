@@ -5,7 +5,7 @@ import os
 from datetime import UTC, date, datetime, timedelta
 from time import monotonic
 
-from . import cloud_cache
+from . import cloud_cache, corridor
 from .history import MissingWeather, UnavailableCycle, extract, store
 
 PREFIX = "wn3pg/history-v1/"
@@ -22,22 +22,38 @@ def targets():
         day -= timedelta(days=1)
 
 
-def run(bucket, limit=20):
-    if limit not in LIMITS:
+def run(bucket, limit=20, *, route=False):
+    if limit not in ((20, 3600) if route else LIMITS):
         raise ValueError(f"Expected a batch size in {LIMITS}")
     started = monotonic()
-    known = {
-        blob.name.removeprefix(prefix)
+    originals = {
+        blob.name.removeprefix(prefix): blob
         for prefix in (cloud_cache.PREFIX, PREFIX)
         for blob in bucket.list_blobs(prefix=prefix, delimiter="/")
     }
+    output = PREFIX
+    known = set(originals)
+    if route:
+        output = corridor.PREFIX
+        known = {
+            blob.name.removeprefix(output)
+            for blob in bucket.list_blobs(prefix=output, delimiter="/")
+        }
+        if sum(name in originals for name, _, _ in targets()) != 3573:
+            raise RuntimeError("Expected the verified 3573 SB samples")
+        if limit == 3600 and not any(name in known for name, _, _ in targets()):
+            raise RuntimeError("Complete a corridor pilot before finish")
     pending = [
         row
         for row in targets()
-        if row[0] not in known and row[0] + ".missing" not in known
+        if (not route or row[0] in originals)
+        and row[0] not in known
+        and row[0] + ".missing" not in known
     ]
     if limit == 3200 and len(pending) > limit:
-        raise RuntimeError("More than 3200 pending pairs. Verify the private cache first.")
+        raise RuntimeError(
+            "More than 3200 pending pairs. Verify the private cache first."
+        )
     batch = pending[:limit]
     print(f"Backfill {len(batch)} selected from {len(pending)} pending", flush=True)
     saved = size = 0
@@ -46,18 +62,35 @@ def run(bucket, limit=20):
     streak = 0
     if batch:
         surface, air = store(False), store(True)
+        if route:
+            geometry = (
+                corridor.additional(surface, "surface"),
+                corridor.additional(air, "air"),
+            )
+            print("Unique extra longitudes", geometry, flush=True)
     for index, (name, day, offset) in enumerate(batch):
         if index and index % 500 == 0:
-            print(f"Backfill progress {index}/{len(batch)} saved={saved} gaps={len(missing)}", flush=True)
+            print(
+                f"Backfill progress {index}/{len(batch)} saved={saved} gaps={len(missing)}",
+                flush=True,
+            )
         print(f"Backfill reading {name}", flush=True)
         try:
-            record = extract(surface, air, day, offset, datetime.now(UTC))
+            if route:
+                sb = json.loads(originals[name].download_as_bytes())
+                record = corridor.extract(
+                    surface, air, day, offset, datetime.now(UTC), sb, geometry
+                )
+            else:
+                record = extract(surface, air, day, offset, datetime.now(UTC))
         except UnavailableCycle as error:
             streak = streak + 1 if isinstance(error, MissingWeather) else 0
             if streak >= 5:
-                raise RuntimeError(f"Five consecutive invalid samples at {name}") from error
+                raise RuntimeError(
+                    f"Five consecutive invalid samples at {name}"
+                ) from error
             reasons[name] = str(error)
-            bucket.blob(PREFIX + name + ".missing").upload_from_string(
+            bucket.blob(output + name + ".missing").upload_from_string(
                 str(error), if_generation_match=0
             )
             missing.append(name)
@@ -66,7 +99,7 @@ def run(bucket, limit=20):
         streak = 0
         record["retrieved_utc"] = datetime.now(UTC).isoformat()
         data = json.dumps(record, allow_nan=False, separators=(",", ":")).encode()
-        bucket.blob(PREFIX + name).upload_from_string(
+        bucket.blob(output + name).upload_from_string(
             data, content_type="application/json", if_generation_match=0
         )
         saved += 1
@@ -84,11 +117,18 @@ def run(bucket, limit=20):
 
 
 if __name__ == "__main__":
-    if os.getenv("CLOUD_RUN_JOB") != "wn3pg-backfill":
+    job = os.getenv("CLOUD_RUN_JOB")
+    if job not in ("wn3pg-backfill", "wn3pg-corridor"):
         raise SystemExit("Use bash scripts/cloud-pilot.sh backfill")
     report = "wn3pg/reports/" + os.environ["BATCH_ID"] + ".json"
     bucket = cloud_cache.bucket()
-    summary = json.dumps(run(bucket, int(os.environ.get("BATCH_LIMIT", "20"))))
+    summary = json.dumps(
+        run(
+            bucket,
+            int(os.environ.get("BATCH_LIMIT", "20")),
+            route=job == "wn3pg-corridor",
+        )
+    )
     print("Backfill", summary)
     bucket.blob(report).upload_from_string(
         summary + "\n", content_type="application/json", if_generation_match=0

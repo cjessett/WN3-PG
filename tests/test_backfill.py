@@ -95,3 +95,15 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(result["remaining"], 0)
         self.assertEqual(b.run(self.bucket, 3200)["attempted"], 0)
         self.assertEqual(extract.call_count, 3198)
+
+    @patch.object(b, "store")
+    def test_route_guards(self, store):
+        with self.assertRaisesRegex(RuntimeError, "3573"):
+            b.run(self.bucket, 20, route=True)
+        rows = list(b.targets())[:3573]
+        self.names.update(b.PREFIX + name for name, *_ in rows)
+        with self.assertRaisesRegex(RuntimeError, "pilot"):
+            b.run(self.bucket, 3600, route=True)
+        self.names.update(b.corridor.PREFIX + name for name, *_ in rows)
+        self.assertEqual(b.run(self.bucket, 3600, route=True)["attempted"], 0)
+        store.assert_not_called()

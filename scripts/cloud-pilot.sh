@@ -20,7 +20,25 @@ if [[ "$mode" == backfill || "$mode" == backfill-status || "$mode" == backfill-l
   prefix=backfill-
   mode=${mode#backfill-}
 fi
+if [[ "$mode" == corridor || "$mode" == corridor-status || "$mode" == corridor-logs ]]; then
+  job=wn3pg-corridor
+  prefix=corridor-
+  mode=${mode#corridor-}
+fi
 case "$mode" in
+  corridor)
+    limit=20
+    if [[ $# == 2 && "$2" == finish ]]; then
+      limit=3600
+      finish=yes
+      timeout=43200
+    elif (( $# != 1 )); then
+      echo 'Use corridor or corridor finish' >&2
+      exit 2
+    fi
+    mode=cloud-build
+    args=(--command=python --args=-m,wn3pg.backfill)
+    ;;
   backfill)
     limit=${2-20}
     if [[ "$limit" == finish && $# == 2 ]]; then
@@ -38,7 +56,7 @@ case "$mode" in
   logs) exec gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="'"$job"'"' --project="$project" --limit=35 --format='value(timestamp,textPayload)' ;;
   status) exec gcloud run jobs executions list --job="$job" "${flags[@]}" --limit=5 ;;
   run|cloud-build|results) ;;
-  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results|backfill|backfill-status|backfill-logs]' >&2; exit 2 ;;
+  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results|backfill|backfill-status|backfill-logs|corridor [finish]|corridor-status|corridor-logs]' >&2; exit 2 ;;
 esac
 if [[ "$finish" == yes ]]; then
   gcloud run jobs executions list --job="$job" "${flags[@]}" --format=json | python3 -c '
@@ -46,7 +64,7 @@ import json,sys
 for run in json.load(sys.stdin):
     status = run.get("status", run)
     if not status.get("completionTime"):
-        sys.exit("Backfill may already be running. Check bash scripts/cloud-pilot.sh backfill-status")'
+        sys.exit("Job may already be running. Check execution status first.")'
 fi
 echo "Checking $project and private storage in $region"
 number=$(gcloud projects describe "$project" --format='value(projectNumber)')
@@ -68,7 +86,7 @@ trap 'rm -rf "$tmp"' EXIT
 # Copy only the known pilot files. No local secrets, tracks or weather enter the build.
 mkdir -p "$tmp/build/wn3pg/reference" "$tmp/seed"
 cp cloud/Dockerfile requirements-history.txt "$tmp/build/"
-cp wn3pg/{__init__,history,hrrr,wn3,pilot,backfill,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
+cp wn3pg/{__init__,history,hrrr,wn3,pilot,backfill,corridor,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
 cp wn3pg/reference/*.json "$tmp/build/wn3pg/reference/"
 chmod -R a+rX "$tmp/build"
 personal=$(gcloud run jobs describe ridgecast-wn3 "${flags[@]}" --format=json | python3 -c '
@@ -107,7 +125,7 @@ if ! gcloud artifacts docker images describe "$image" --project="$project" >/dev
 else
   echo "Reusing the existing pilot image"
 fi
-if [[ "$job" == wn3pg-backfill ]]; then
+if [[ "$job" != wn3pg-pilot ]]; then
   batch=$(python3 -c 'import uuid; print(uuid.uuid4().hex)')
   env+=",BATCH_ID=$batch,BATCH_LIMIT=$limit"
 else
@@ -141,7 +159,7 @@ gcloud run jobs execute "$job" "${flags[@]}" --wait || {
   echo "Check bash scripts/cloud-pilot.sh ${prefix}status and bash scripts/cloud-pilot.sh ${prefix}logs" >&2
   exit 1
 }
-if [[ "$job" == wn3pg-backfill ]]; then
+if [[ "$job" != wn3pg-pilot ]]; then
   gcloud storage cat "$bucket/wn3pg/reports/$batch.json"
 else
   results
