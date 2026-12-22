@@ -28,3 +28,11 @@ The results command can show partial results. After a failed execution, rerun th
 - Reads the Ridgecast job configuration to choose its existing worker identity and authentication mode. A personal grant, when used, is mounted from Secret Manager only at runtime. The worker writes the cache using its own identity. No Cloudflare secret, IAM changes, public endpoint, new schedule or changes to the live Ridgecast job are involved.
 - Copies pilot JSON and field checkpoints under gs://wn3-forecast-518402-ridgecast-wn3/wn3pg/pilot-v1/ without overwriting existing files. The cloud job restores matching checkpoints, then requests only missing data. The local cache stays in data/wn3.
 - Runs one task with 1 CPU, 2 GiB RAM, a 60-minute timeout and no automatic job retries. Individual weather requests still retry. The pilot covers five dates at four offsets. Cloud Run, image storage, Cloud Storage and WeatherNext Requester Pays reads can incur charges. The job definition and stored files remain after the execution finishes.
+
+## One historical batch
+
+Run `bash scripts/cloud-pilot.sh backfill` in the same checkout. This uses Cloud Build on an image cache miss and starts one separate wn3pg-backfill job with the pilot's resource limits. There is no schedule. Avoid overlapping runs because they could read the same data twice. Check `bash scripts/cloud-pilot.sh backfill-status` or `bash scripts/cloud-pilot.sh backfill-logs` after a disconnect.
+
+The initial sampling frame covers October through May between January 1, 2024 and December 19, 2026 inclusive. It includes dates without flights. Each of the 718 dates has offsets 0, 1, 3, 5 and 7 days. Work proceeds newest first, up to 20 pending pairs per invocation. These are candidate dates. Source availability and coverage must be audited before fitting.
+
+The job skips complete pilot JSONs in private storage. It writes one JSON per successful pair under wn3pg/history-v1/ and a summary under wn3pg/reports/. Output bytes measure stored JSON only. Source reads and retries can be much larger. There is no dollar cap. Interrupted pairs restart from scratch. Missing or incomplete cycles get a .json.missing marker and are excluded on later runs until the marker is removed. Other errors stop the job. Never treat missing weather as zero. These historical samples lack verified issue-time availability.

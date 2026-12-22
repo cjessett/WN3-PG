@@ -11,11 +11,19 @@ cache="$bucket/wn3pg/pilot-v1"
 registry="$region-docker.pkg.dev"
 flags=(--project="$project" --region="$region")
 mode=${1:-run}
+args=()
+prefix=""
+if [[ "$mode" == backfill || "$mode" == backfill-status || "$mode" == backfill-logs ]]; then
+  job=wn3pg-backfill
+  prefix=backfill-
+  mode=${mode#backfill-}
+fi
 case "$mode" in
-  logs) exec gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="wn3pg-pilot"' --project="$project" --limit=35 --format='value(timestamp,textPayload)' ;;
+  backfill) mode=cloud-build; args=(--command=python --args=-m,wn3pg.backfill) ;;
+  logs) exec gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="'"$job"'"' --project="$project" --limit=35 --format='value(timestamp,textPayload)' ;;
   status) exec gcloud run jobs executions list --job="$job" "${flags[@]}" --limit=5 ;;
   run|cloud-build|results) ;;
-  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results]' >&2; exit 2 ;;
+  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results|backfill|backfill-status|backfill-logs]' >&2; exit 2 ;;
 esac
 echo "Checking $project and private storage in $region"
 number=$(gcloud projects describe "$project" --format='value(projectNumber)')
@@ -37,7 +45,7 @@ trap 'rm -rf "$tmp"' EXIT
 # Copy only the known pilot files. No local secrets, tracks or weather enter the build.
 mkdir -p "$tmp/build/wn3pg/reference" "$tmp/seed"
 cp cloud/Dockerfile requirements-history.txt "$tmp/build/"
-cp wn3pg/{__init__,history,hrrr,wn3,pilot,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
+cp wn3pg/{__init__,history,hrrr,wn3,pilot,backfill,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
 cp wn3pg/reference/*.json "$tmp/build/wn3pg/reference/"
 chmod -R a+rX "$tmp/build"
 personal=$(gcloud run jobs describe ridgecast-wn3 "${flags[@]}" --format=json | python3 -c '
@@ -76,28 +84,37 @@ if ! gcloud artifacts docker images describe "$image" --project="$project" >/dev
 else
   echo "Reusing the existing pilot image"
 fi
-for day in 2026-{01-15,03-15,05-15,10-15,12-06}; do
-  for lead in 0 1 3 7; do
-    stem="$day-d$lead"
-    if [[ -f "data/wn3/$stem.json" && ! -L "data/wn3/$stem.json" ]]; then
-      cp "data/wn3/$stem.json" "$tmp/seed/"
-    elif [[ -d "data/wn3/$stem.fields" && ! -L "data/wn3/$stem.fields" ]]; then
-      mkdir -p "$tmp/seed/$stem.fields"
-      for f in "data/wn3/$stem.fields/"*.npz; do
-        if [[ -f "$f" && ! -L "$f" ]]; then cp "$f" "$tmp/seed/$stem.fields/"; fi
-      done
-    fi
+if [[ "$job" == wn3pg-backfill ]]; then
+  batch=$(python3 -c 'import uuid; print(uuid.uuid4().hex)')
+  env+=",BATCH_ID=$batch"
+else
+  for day in 2026-{01-15,03-15,05-15,10-15,12-06}; do
+    for lead in 0 1 3 7; do
+      stem="$day-d$lead"
+      if [[ -f "data/wn3/$stem.json" && ! -L "data/wn3/$stem.json" ]]; then
+        cp "data/wn3/$stem.json" "$tmp/seed/"
+      elif [[ -d "data/wn3/$stem.fields" && ! -L "data/wn3/$stem.fields" ]]; then
+        mkdir -p "$tmp/seed/$stem.fields"
+        for f in "data/wn3/$stem.fields/"*.npz; do
+          if [[ -f "$f" && ! -L "$f" ]]; then cp "$f" "$tmp/seed/$stem.fields/"; fi
+        done
+      fi
+    done
   done
-done
-if [[ -n "$(find "$tmp/seed" -type f -print -quit)" ]]; then
-  gcloud storage rsync --recursive --no-clobber "$tmp/seed" "$cache"
+  if [[ -n "$(find "$tmp/seed" -type f -print -quit)" ]]; then
+    gcloud storage rsync --recursive --no-clobber "$tmp/seed" "$cache"
+  fi
 fi
-gcloud run jobs deploy "$job" "${flags[@]}" --image="$image" --service-account="$worker" \
+gcloud run jobs deploy "$job" "${flags[@]}" --image="$image" "${args[@]}" --service-account="$worker" \
   --set-env-vars="$env" "${secret[@]}" --cpu=1 --memory=2Gi --tasks=1 \
   --parallelism=1 --task-timeout=3600s --max-retries=0 --quiet
-echo "Starting one pilot. If disconnected, use bash scripts/cloud-pilot.sh status"
+echo "Starting one $job execution. If disconnected, use bash scripts/cloud-pilot.sh ${prefix}status"
 gcloud run jobs execute "$job" "${flags[@]}" --wait || {
-  echo "Check bash scripts/cloud-pilot.sh status and bash scripts/cloud-pilot.sh logs" >&2
+  echo "Check bash scripts/cloud-pilot.sh ${prefix}status and bash scripts/cloud-pilot.sh ${prefix}logs" >&2
   exit 1
 }
-results
+if [[ "$job" == wn3pg-backfill ]]; then
+  gcloud storage cat "$bucket/wn3pg/reports/$batch.json"
+else
+  results
+fi

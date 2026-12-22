@@ -29,6 +29,7 @@ case "$*" in
     test ! -e "$3/data"
     exit "$BUILD_CODE" ;;
   'run jobs deploy wn3pg-pilot '*|'run jobs execute wn3pg-pilot '*|'storage rsync '*) ;;
+  'run jobs deploy wn3pg-backfill '*|'run jobs execute wn3pg-backfill '*|'storage cat '*'/wn3pg/reports/'*.json) ;;
   *) exit 4 ;;
 esac
 EOF
@@ -48,3 +49,12 @@ bash scripts/cloud-pilot.sh cloud-build
 if grep -Eq '^(services enable|builds submit|docker)' "$LOG"; then exit 1; fi
 grep -q '^run jobs execute wn3pg-pilot ' "$LOG"
 echo "Cloud Build success, failure and cache-hit paths passed."
+: > "$LOG"
+IMAGE_MISSING=1
+BUILD_CODE=0
+bash scripts/cloud-pilot.sh backfill
+grep -q '^builds submit ' "$LOG"
+grep -q '^run jobs deploy wn3pg-backfill .*--command=python --args=-m,wn3pg.backfill .*BATCH_ID=.*--tasks=1 .*--max-retries=0' "$LOG"
+grep -q '^run jobs execute wn3pg-backfill ' "$LOG"
+grep -q '^storage cat .*reports/' "$LOG"
+if grep -Eq '^(storage rsync|docker)' "$LOG"; then exit 1; fi

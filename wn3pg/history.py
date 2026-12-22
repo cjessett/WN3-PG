@@ -76,7 +76,7 @@ def credentials():
 
 
 def _refresh():
-    if cloud_cache.enabled():
+    if cloud_cache.enabled() or os.getenv("CLOUD_RUN_JOB") == "wn3pg-backfill":
         return cloud_cache.refresh_source()
     # The access token stays in memory. Never send it to stdout, files or logs.
     token = subprocess.check_output(
@@ -151,15 +151,22 @@ def plan(day, offset, now):
     return init, valid, leads, steps
 
 
+class UnavailableCycle(ValueError):
+    """The archive has no complete run at this initialization."""
+
+
 def select(ds, init, fields, steps, upper=False, checkpoint=None):
     kind = "ensemble" if upper else "surface"
-    run = ds.sel(init_time=np.datetime64(init.replace(tzinfo=None), "s"))
+    stamp = np.datetime64(init.replace(tzinfo=None), "s")
+    if stamp not in ds.indexes["init_time"]:
+        raise UnavailableCycle(f"Missing {kind} initialization {init}")
+    run = ds.sel(init_time=stamp)
     for flag in ("is_processed", "max_lead_hours"):
         retry_read(run.variables[flag].load, f"{kind} cycle {flag}", stage)
     if run.is_processed.item() != 1 or run.max_lead_hours.values != np.timedelta64(
         360, "h"
     ):
-        raise ValueError("Requested 12 UTC run is unavailable or incomplete")
+        raise UnavailableCycle("Requested 12 UTC run is unavailable or incomplete")
     cell = run.sel(lat=POINT[0], lon=POINT[1] % 360, method="nearest")
     coords = {"lead_time": np.array(steps, dtype="timedelta64[h]")}
     if upper:
