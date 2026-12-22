@@ -20,13 +20,13 @@ def is_timeout(exc):
     )
 
 
-def read_field(array, label, stage):
+def retry_read(operation, label, stage):
     # Zarr can wrap a single GCS body timeout in multiple async task groups.
     for attempt, concurrency in enumerate((4, 2, 1), 1):
         try:
             with stage(f"{label} (attempt {attempt}/3)", limit=300):
                 with zarr.config.set({"async.concurrency": concurrency}):
-                    return array.load().values
+                    return operation()
         except Exception as exc:
             if not is_timeout(exc):
                 raise
@@ -40,6 +40,10 @@ def read_field(array, label, stage):
                 flush=True,
             )
             sleep(delay)
+
+
+def read_field(array, label, stage):
+    return retry_read(lambda: array.load().values, label, stage)
 
 
 def load_field(array, label, stage, directory=None):

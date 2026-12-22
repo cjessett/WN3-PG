@@ -70,10 +70,8 @@ def main():
         root.mkdir(parents=True, exist_ok=True)
         with stage("Cloud Shell authorization", 45):
             credentials()
-        with stage("surface metadata"):
-            surface = store(False)
-        with stage("ensemble metadata"):
-            air = store(True)
+        surface = store(False)
+        air = store(True)
         for (d, o), path in slots.items():
             if (d, o) in rows:
                 continue

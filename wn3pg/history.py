@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .field_cache import load_field
+from .field_cache import load_field, retry_read
 from .harmonize import pressure_features
 from .hrrr import PACIFIC
 from .wn3 import _utc
@@ -87,7 +87,7 @@ def _refresh():
     return {"token": token, "expires_at": datetime.now(UTC) + timedelta(minutes=5)}
 
 
-def store(upper):
+def _open_store(upper):
     import xarray as xr
     from obstore.store import GCSStore
     from zarr.storage import ObjectStore
@@ -107,7 +107,27 @@ def store(upper):
         consolidated=True,
         chunks=None,
         decode_timedelta=True,
+        create_default_indexes=False,
     )
+
+
+def store(upper):
+    """Open metadata lazily and read only the indexes needed for this point."""
+    kind = "ensemble" if upper else "surface"
+    ds = retry_read(lambda: _open_store(upper), f"{kind} metadata", stage)
+    fields = AIR if upper else SURFACE
+    ds = ds[[*fields, "is_processed", "max_lead_hours"]]
+    indexes = ["init_time", "lead_time", "lat", "lon"]
+    if upper:
+        indexes.append("level")
+        if "sample" in ds.coords:
+            indexes.append("sample")
+    for name in indexes:
+        # Loading a Variable avoids materializing sibling coordinates.
+        variable = ds.variables[name]
+        loaded = retry_read(variable.load, f"{kind} coordinate {name}", stage)
+        ds = ds.assign_coords({name: loaded})
+    return ds
 
 
 def plan(day, offset, now):
@@ -130,12 +150,13 @@ def plan(day, offset, now):
 
 def select(ds, init, fields, steps, upper=False, checkpoint=None):
     kind = "ensemble" if upper else "surface"
-    with stage(f"{kind} cycle check"):
-        run = ds.sel(init_time=np.datetime64(init.replace(tzinfo=None), "s"))
-        if run.is_processed.item() != 1 or run.max_lead_hours.values != np.timedelta64(
-            360, "h"
-        ):
-            raise ValueError("Requested 12 UTC run is unavailable or incomplete")
+    run = ds.sel(init_time=np.datetime64(init.replace(tzinfo=None), "s"))
+    for flag in ("is_processed", "max_lead_hours"):
+        retry_read(run.variables[flag].load, f"{kind} cycle {flag}", stage)
+    if run.is_processed.item() != 1 or run.max_lead_hours.values != np.timedelta64(
+        360, "h"
+    ):
+        raise ValueError("Requested 12 UTC run is unavailable or incomplete")
     cell = run.sel(lat=POINT[0], lon=POINT[1] % 360, method="nearest")
     coords = {"lead_time": np.array(steps, dtype="timedelta64[h]")}
     if upper:
@@ -239,10 +260,8 @@ def main():
     root.mkdir(parents=True, exist_ok=True)
     with stage("Cloud Shell authorization", 45):
         credentials()
-    with stage("surface store metadata"):
-        surface = store(False)
-    with stage("ensemble store metadata"):
-        air = store(True)
+    surface = store(False)
+    air = store(True)
     for day, path in work:
         result = extract(
             surface, air, day, args.offset, now, path.with_suffix(".fields")
