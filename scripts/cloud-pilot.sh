@@ -55,7 +55,18 @@ if [[ "$mode" == lowair || "$mode" == lowair-status || "$mode" == lowair-logs ]]
   prefix=lowair-
   mode=${mode#lowair-}
 fi
+if [[ "$mode" == daily || "$mode" == daily-status || "$mode" == daily-logs ]]; then
+  job=wn3pg-daily
+  prefix=daily-
+  mode=${mode#daily-}
+fi
 case "$mode" in
+  daily)
+    [[ $# == 1 ]] || exit 2
+    limit=5
+    mode=cloud-build
+    args=(--command=python --args=-m,wn3pg.daily)
+    ;;
   lower)
     [[ $# == 1 ]] || exit 2
     limit=2
@@ -93,7 +104,7 @@ case "$mode" in
   logs) exec gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="'"$job"'"' --project="$project" --limit=35 --format='value(timestamp,textPayload)' ;;
   status) exec gcloud run jobs executions list --job="$job" "${flags[@]}" --limit=5 ;;
   run|cloud-build|results) ;;
-  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results|backfill|backfill-status|backfill-logs|corridor [finish]|corridor-status|corridor-logs|west [finish]|west-status|west-logs|synoptic [finish]|synoptic-status|synoptic-logs|wn2 [finish]|wn2-status|wn2-logs|members [finish]|members-status|members-logs|lower|lower-status|lower-logs|lowair [finish]|lowair-status|lowair-logs]' >&2; exit 2 ;;
+  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results|backfill|backfill-status|backfill-logs|corridor [finish]|corridor-status|corridor-logs|west [finish]|west-status|west-logs|synoptic [finish]|synoptic-status|synoptic-logs|wn2 [finish]|wn2-status|wn2-logs|members [finish]|members-status|members-logs|lower|lower-status|lower-logs|lowair [finish]|lowair-status|lowair-logs|daily|daily-status|daily-logs]' >&2; exit 2 ;;
 esac
 if [[ "$finish" == yes ]]; then
   gcloud run jobs executions list --job="$job" "${flags[@]}" --format=json | python3 -c '
@@ -123,7 +134,7 @@ trap 'rm -rf "$tmp"' EXIT
 # Copy only the known pilot files. No local secrets, tracks or weather enter the build.
 mkdir -p "$tmp/build/wn3pg/reference" "$tmp/seed"
 cp cloud/Dockerfile requirements-history.txt "$tmp/build/"
-cp wn3pg/{__init__,history,lower,hrrr,wn3,pilot,backfill,corridor,synoptic,wn2,wn2_range,wn2_probe,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
+cp wn3pg/{__init__,history,lower,daily,hrrr,wn3,pilot,backfill,corridor,synoptic,wn2,wn2_range,wn2_probe,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
 cp wn3pg/reference/*.json "$tmp/build/wn3pg/reference/"
 chmod -R a+rX "$tmp/build"
 personal=$(gcloud run jobs describe ridgecast-wn3 "${flags[@]}" --format=json | python3 -c '
@@ -186,6 +197,7 @@ fi
 gcloud run jobs deploy "$job" "${flags[@]}" --image="$image" "${args[@]}" --service-account="$worker" \
   --set-env-vars="$env" "${secret[@]}" --cpu=1 --memory=2Gi --tasks=1 \
   --parallelism=1 --task-timeout="${timeout}s" --max-retries=0 --quiet
+if [[ "$job" == wn3pg-daily ]]; then exit 0; fi
 echo "Starting one $job execution. If disconnected, use bash scripts/cloud-pilot.sh ${prefix}status"
 if [[ "$finish" == yes ]]; then
   gcloud run jobs execute "$job" "${flags[@]}" --async

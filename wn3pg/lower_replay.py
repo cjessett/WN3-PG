@@ -25,25 +25,8 @@ def predictors(base, low, route):
     steps = native["leads"]
     assert steps == low["leads"] == route["leads"] and len(steps) == 2
     assert low["local_hour_leads"] == route["local_hour_leads"]
-    w = (np.array([low["local_hour_leads"][h] for h in ("11","12","15")]) - steps[0])/6
-    assert steps[1]-steps[0] == 6 and np.all((w>=0)&(w<=1))
-
-    def interp(a):
-        return a[..., :1, :] + w[:,None]*(a[..., 1:, :]-a[..., :1, :])
-
-    def point(data,k):
-        a = np.asarray(data["fields"][k])[:,0,:]
-        assert a.shape == (2,64)
-        return interp(a)
-
-    z,u,v,t,q = [point(low,k) for k in AIR+["specific_humidity"]]
-    high,x,y,temp = [point(native,k) for k in AIR]
-    dz = (high-z)/9806.65
-    assert (dz>0).all()
-    lapse = (t-temp)/dz
-    local = [a[i].mean() for i in (0,2) for a in
-             (u,v,t,q,lapse,lapse<0,np.hypot(x-u,y-v)/dz)]
-    local.extend([(lapse[-1]-lapse[0]).mean(), (lapse.min(0)>6).mean()])
+    from .daily import lower_inputs
+    local, interp = lower_inputs(native,low,steps,{int(k):v for k,v in low["local_hour_leads"].items()})
     winds = []
     for k in AIR[1:3]:
         a = np.asarray(route["fields"][k])[:,:,0,:]
@@ -102,7 +85,7 @@ def score(rows):
     return out
 
 
-def run(folder,archive):
+def run(folder,archive,evaluator=score):
     labels = {r["date"]:r for r in iter_days(archive)}
     rows = {o:[] for o in OFFSETS}
     with ExitStack() as stack:
@@ -120,7 +103,7 @@ def run(folder,archive):
             x = features(b,d,o)
             if block(str(d)) is not None:
                 rows[o].append((labels[str(d)],x["vector"],s["features"],low,path))
-    return {o:score(rs) for o,rs in rows.items()}
+    return {o:evaluator(rs) for o,rs in rows.items()}
 
 
 if __name__ == "__main__":

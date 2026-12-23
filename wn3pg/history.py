@@ -76,7 +76,7 @@ def credentials():
 
 
 def _refresh():
-    if cloud_cache.enabled() or os.getenv("CLOUD_RUN_JOB") in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west", "wn3pg-synoptic", "wn3pg-wn2", "wn3pg-members", "wn3pg-lower", "wn3pg-lowair"):
+    if cloud_cache.enabled() or os.getenv("CLOUD_RUN_JOB") in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west", "wn3pg-synoptic", "wn3pg-wn2", "wn3pg-members", "wn3pg-lower", "wn3pg-lowair", "wn3pg-daily"):
         return cloud_cache.refresh_source()
     # The access token stays in memory. Never send it to stdout, files or logs.
     token = subprocess.check_output(
@@ -133,14 +133,17 @@ def store(upper, *, humidity=False):
     return ds
 
 
-def plan(day, offset, now):
+def plan(day, offset, now, *, prospective=False):
     if not 0 <= offset <= 14:
         raise ValueError("Expected a day offset from 0 to 14")
     init = datetime.combine(day - timedelta(days=offset), time(12), UTC)
     valid = {
         h: datetime.combine(day, time(h), PACIFIC).astimezone(UTC) for h in range(8, 16)
     }
-    if valid[15] > now - timedelta(hours=1):
+    if prospective:
+        if not init <= now < valid[11]:
+            raise ValueError("Outside prospective issue window")
+    elif valid[15] > now - timedelta(hours=1):
         raise ValueError(
             "Historical runs only. Target afternoon must be at least one hour old."
         )

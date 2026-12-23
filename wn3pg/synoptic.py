@@ -33,8 +33,8 @@ def diagnostics(z, u, v, t):
     return out
 
 
-def extract(air, day, offset, now):
-    init, _, _, steps = plan(day, offset, now)
+def extract(air, day, offset, now, *, prospective=False):
+    init, _, _, steps = plan(day, offset, now, prospective=prospective)
     ds = select(
         air,
         init,

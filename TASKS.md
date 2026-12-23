@@ -1,5 +1,7 @@
 # Santa Barbara forecast tasks
 
+See [lower-air selection, error audit and daily scoring](docs/daily-selection.md). Historical checks complete. Cloud activation and first live score verification pending.
+
 The [model plan](readme.md) defines M1–M6. This board tracks implementation. A retrospective analysis can screen features. Only a forecast available at the issue time can count toward forecast skill.
 
 ## Next parallel work
