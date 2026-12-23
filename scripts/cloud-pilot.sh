@@ -35,8 +35,13 @@ if [[ "$mode" == synoptic || "$mode" == synoptic-status || "$mode" == synoptic-l
   prefix=synoptic-
   mode=${mode#synoptic-}
 fi
+if [[ "$mode" == wn2 || "$mode" == wn2-status || "$mode" == wn2-logs ]]; then
+  job=wn3pg-wn2
+  prefix=wn2-
+  mode=${mode#wn2-}
+fi
 case "$mode" in
-  corridor|west|synoptic)
+  corridor|west|synoptic|wn2)
     limit=20
     if [[ $# == 2 && "$2" == finish ]]; then
       limit=3600
@@ -48,6 +53,7 @@ case "$mode" in
     fi
     mode=cloud-build
     args=(--command=python --args=-m,wn3pg.backfill)
+    if [[ "$job" == wn3pg-wn2 ]]; then args=(--command=python --args=-m,wn3pg.wn2); fi
     ;;
   backfill)
     limit=${2-20}
@@ -66,7 +72,7 @@ case "$mode" in
   logs) exec gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="'"$job"'"' --project="$project" --limit=35 --format='value(timestamp,textPayload)' ;;
   status) exec gcloud run jobs executions list --job="$job" "${flags[@]}" --limit=5 ;;
   run|cloud-build|results) ;;
-  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results|backfill|backfill-status|backfill-logs|corridor [finish]|corridor-status|corridor-logs|west [finish]|west-status|west-logs|synoptic [finish]|synoptic-status|synoptic-logs]' >&2; exit 2 ;;
+  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results|backfill|backfill-status|backfill-logs|corridor [finish]|corridor-status|corridor-logs|west [finish]|west-status|west-logs|synoptic [finish]|synoptic-status|synoptic-logs|wn2 [finish]|wn2-status|wn2-logs]' >&2; exit 2 ;;
 esac
 if [[ "$finish" == yes ]]; then
   gcloud run jobs executions list --job="$job" "${flags[@]}" --format=json | python3 -c '
@@ -96,7 +102,7 @@ trap 'rm -rf "$tmp"' EXIT
 # Copy only the known pilot files. No local secrets, tracks or weather enter the build.
 mkdir -p "$tmp/build/wn3pg/reference" "$tmp/seed"
 cp cloud/Dockerfile requirements-history.txt "$tmp/build/"
-cp wn3pg/{__init__,history,hrrr,wn3,pilot,backfill,corridor,synoptic,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
+cp wn3pg/{__init__,history,hrrr,wn3,pilot,backfill,corridor,synoptic,wn2,wn2_range,wn2_probe,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
 cp wn3pg/reference/*.json "$tmp/build/wn3pg/reference/"
 chmod -R a+rX "$tmp/build"
 personal=$(gcloud run jobs describe ridgecast-wn3 "${flags[@]}" --format=json | python3 -c '

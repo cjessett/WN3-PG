@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 route=${1:-corridor}
-[[ "$route" == corridor || "$route" == west || "$route" == synoptic ]] || exit 2
+[[ "$route" == corridor || "$route" == west || "$route" == synoptic || "$route" == wn2 ]] || exit 2
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 gcloud storage rsync gs://wn3-forecast-518402-ridgecast-wn3/wn3pg/"$route"-v1 "$tmp"
@@ -15,7 +15,8 @@ import json,sys
 root=Path(sys.argv[1])
 files=sorted(root.glob('????-??-??-d?.json'))
 gaps=list(root.glob('????-??-??-d?.json.missing'))
-if len(files)+len(gaps)!=3573 or not files:
+expected=2414 if sys.argv[2]=="wn2" else 3573
+if len(files)+len(gaps)!=expected or not files:
     raise SystemExit(f"Archive incomplete. Saved {len(files)}, gaps {len(gaps)}")
 with ZipFile(f'data/{sys.argv[2]}.zip','w',ZIP_DEFLATED) as z:
     for f in files:

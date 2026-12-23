@@ -30,6 +30,7 @@ case "$*" in
     test ! -e "$3/data"
     exit "$BUILD_CODE" ;;
   'run jobs deploy wn3pg-pilot '*|'run jobs execute wn3pg-pilot '*|'storage rsync '*) ;;
+  'run jobs deploy wn3pg-wn2 '*|'run jobs execute wn3pg-wn2 '*) ;;
   'run jobs deploy wn3pg-synoptic '*|'run jobs execute wn3pg-synoptic '*) ;;
   'run jobs deploy wn3pg-west '*|'run jobs execute wn3pg-west '*) ;;
   'run jobs deploy wn3pg-corridor '*|'run jobs execute wn3pg-corridor '*) ;;
@@ -95,3 +96,7 @@ bash scripts/cloud-pilot.sh synoptic
 bash scripts/cloud-pilot.sh synoptic finish
 grep -q '^run jobs deploy wn3pg-synoptic .*BATCH_LIMIT=20 ' "$LOG"
 grep -q '^run jobs execute wn3pg-synoptic .*--async' "$LOG"
+: > "$LOG"
+bash scripts/cloud-pilot.sh wn2
+grep -q '^run jobs deploy wn3pg-wn2 .*--args=-m,wn3pg.wn2 .*BATCH_LIMIT=20 ' "$LOG"
+grep -q '^run jobs execute wn3pg-wn2 .*--wait' "$LOG"
