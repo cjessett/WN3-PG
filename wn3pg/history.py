@@ -76,7 +76,7 @@ def credentials():
 
 
 def _refresh():
-    if cloud_cache.enabled() or os.getenv("CLOUD_RUN_JOB") in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west", "wn3pg-synoptic", "wn3pg-wn2", "wn3pg-members"):
+    if cloud_cache.enabled() or os.getenv("CLOUD_RUN_JOB") in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west", "wn3pg-synoptic", "wn3pg-wn2", "wn3pg-members", "wn3pg-lower"):
         return cloud_cache.refresh_source()
     # The access token stays in memory. Never send it to stdout, files or logs.
     token = subprocess.check_output(
@@ -90,7 +90,7 @@ def _refresh():
     return {"token": token, "expires_at": datetime.now(UTC) + timedelta(minutes=5)}
 
 
-def _open_store(upper):
+def _open_store(upper, group=None):
     import xarray as xr
     from obstore.store import GCSStore
     from zarr.storage import ObjectStore
@@ -106,7 +106,7 @@ def _open_store(upper):
     )
     return xr.open_zarr(
         ObjectStore(bucket, read_only=True),
-        group="res_0p25" if upper else "res_0p1",
+        group=group or ("res_0p25" if upper else "res_0p1"),
         consolidated=True,
         chunks=None,
         decode_timedelta=True,
