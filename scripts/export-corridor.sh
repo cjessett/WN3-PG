@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 route=${1:-corridor}
-[[ "$route" == corridor || "$route" == west || "$route" == synoptic || "$route" == wn2 ]] || exit 2
+[[ "$route" == corridor || "$route" == west || "$route" == synoptic || "$route" == members || "$route" == wn2 ]] || exit 2
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 gcloud storage rsync gs://wn3-forecast-518402-ridgecast-wn3/wn3pg/"$route"-v1 "$tmp"
