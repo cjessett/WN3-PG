@@ -21,15 +21,15 @@ def member_winds(air, day, offset, now):
     init, _, leads, steps = plan(day, offset, now)
     lon = sorted(set(corridor.GRID["air"] + corridor.WEST_GRID["air"]))
     data = select(air, init, AIR[1:3], steps, True,
-                  longitudes=[x % 360 for x in lon], latitude=34.5)
+                  longitudes=[x % 360 for x in lon], latitude=34.5, levels=[850])
     if not np.allclose(data.lon.values - 360, lon, rtol=0, atol=1e-4) or not np.isclose(
         data.lat.item(), 34.5
     ):
         raise ValueError("Unexpected route grid")
     return dict(
-        format="wn3pg-members-v1", date=str(day), offset_days=offset,
+        format="wn3pg-members-v2", date=str(day), offset_days=offset,
         init_utc=init.strftime("%Y-%m-%dT%H:%M:%SZ"), lon=lon, lat=34.5,
-        levels_hpa=[850, 700], leads=steps, local_hour_leads=leads,
+        levels_hpa=[850], leads=steps, local_hour_leads=leads,
         dimensions=["lon", "lead_time", "level", "sample"],
         fields={k: data[k].transpose("lon", "lead_time", "level", "sample")
                 .values.astype(float).round(3).tolist() for k in AIR[1:3]},
@@ -65,7 +65,7 @@ def run(bucket, limit=20, *, route=False, west=False, upper_only=False, members=
             else (corridor.WEST_PREFIX if west else corridor.PREFIX)
         )
         if members:
-            output = "wn3pg/members-v1/"
+            output = "wn3pg/members-v2/"
         known = {
             blob.name.removeprefix(output)
             for blob in bucket.list_blobs(prefix=output, delimiter="/")
