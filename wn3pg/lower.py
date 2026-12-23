@@ -19,6 +19,24 @@ def inventory(ds):
     }
 
 
+def profile925(ds, day, offset, now):
+    """One pressure cell matching the existing 850 hPa archive."""
+    init, _, leads, steps = plan(day, offset, now)
+    keys = AIR + ["specific_humidity"]
+    data = select(ds, init, keys, steps, True, levels=[925])
+    if not np.allclose([data.lat.item(), data.lon.item()], [34.5, 240.25],
+                       rtol=0, atol=1e-4):
+        raise ValueError("Unexpected SB pressure cell")
+    return dict(
+        format="wn3pg-lowair-v1", date=str(day), offset_days=offset,
+        init_utc=init.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        grid=[34.5, -119.75], levels_hpa=[925], leads=steps,
+        local_hour_leads=leads,
+        fields={k: data[k].transpose("lead_time", "level", "sample").values.tolist()
+                for k in keys},
+    )
+
+
 def sample(ds, day, now):
     init, _, leads, steps = plan(day, 0, now)
     low = select(ds, init, AIR, steps, True, levels=[925])

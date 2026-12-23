@@ -76,7 +76,7 @@ def credentials():
 
 
 def _refresh():
-    if cloud_cache.enabled() or os.getenv("CLOUD_RUN_JOB") in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west", "wn3pg-synoptic", "wn3pg-wn2", "wn3pg-members", "wn3pg-lower"):
+    if cloud_cache.enabled() or os.getenv("CLOUD_RUN_JOB") in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west", "wn3pg-synoptic", "wn3pg-wn2", "wn3pg-members", "wn3pg-lower", "wn3pg-lowair"):
         return cloud_cache.refresh_source()
     # The access token stays in memory. Never send it to stdout, files or logs.
     token = subprocess.check_output(
@@ -114,11 +114,11 @@ def _open_store(upper, group=None):
     )
 
 
-def store(upper):
+def store(upper, *, humidity=False):
     """Open metadata lazily and read only the indexes needed for this point."""
     kind = "ensemble" if upper else "surface"
     ds = retry_read(lambda: _open_store(upper), f"{kind} metadata", stage)
-    fields = AIR if upper else SURFACE
+    fields = AIR + (["specific_humidity"] if humidity else []) if upper else SURFACE
     ds = ds[[*fields, "is_processed", "max_lead_hours"]]
     indexes = ["init_time", "lead_time", "lat", "lon"]
     if upper:

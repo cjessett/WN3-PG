@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 route=${1:-corridor}
-[[ "$route" == corridor || "$route" == west || "$route" == synoptic || "$route" == members || "$route" == wn2 ]] || exit 2
+[[ "$route" == corridor || "$route" == west || "$route" == synoptic || "$route" == members || "$route" == lowair || "$route" == wn2 ]] || exit 2
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 version=v1
@@ -25,6 +25,7 @@ with ZipFile(f'data/{sys.argv[2]}.zip','w',ZIP_DEFLATED) as z:
         record=json.loads(f.read_text())
         if record["format"]!=f"wn3pg-{sys.argv[2]}-{sys.argv[3]}": raise ValueError(f)
         if sys.argv[2]=="members" and record["levels_hpa"]!=[850]: raise ValueError(f)
+        if sys.argv[2]=="lowair" and record["levels_hpa"]!=[925]: raise ValueError(f)
         z.write(f,f.name)
 print(f"Saved {len(files)} {sys.argv[2]} forecasts, {len(gaps)} gaps")
 PY
