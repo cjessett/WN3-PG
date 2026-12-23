@@ -4,6 +4,9 @@
 
 [Parallel implementation plan](docs/automatic-retraining.md) • Start R1–R4 independently. R5 integrates the pipeline. R6 verifies shadow runs and rollback before enabling promotion.
 
+[Record potential within Excellent](docs/automatic-retraining.md#record-potential-within-excellent) • P1 route benchmarks, P2 weather signals and P3 replay can start independently. P4 follows validation.
+
+
 See [lower-air selection, error audit and daily scoring](docs/daily-selection.md). Historical checks complete. Cloud activation and first live score verification pending.
 
 The [model plan](readme.md) defines M1–M6. This board tracks implementation. A retrospective analysis can screen features. Only a forecast available at the issue time can count toward forecast skill.

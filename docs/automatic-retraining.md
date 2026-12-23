@@ -61,3 +61,30 @@ Use UTC timestamps with offsets and Pacific target dates. Each owner can build l
 - Run python -m unittest discover -s tests and a private end-to-end replay. Include missing labels, delayed uploads, zero positives, a rejected candidate, a simulated passing candidate and rollback. Verify no shadow predictions reach the public feed.
 - Verify deployed schedules and permissions, projected resource use, successful archive writes, matched outcomes and forecast freshness. Document commands to inspect status, disable promotion and restore the previous version.
 - Start with monitoring and shadow scoring only. Enable automatic promotion after the policy is fixed and a staging rollback succeeds. A monthly build does not imply a monthly release. If evidence stays weak, keep serving the incumbent.
+
+## Record potential within Excellent
+
+Keep Excellent at 80 or higher. Test an additional route-specific flag that answers whether an already promising day has unusual distance potential. Do not publish a new category until it beats simpler rules on unseen dates. This work can run alongside R1–R4.
+
+### Baseline evidence
+
+The displayed rank is the higher of two rounded percentiles. Both use a weighted rate of 60-point XC days among 15 weather neighbors. The two weather representations differ. Neither rank estimates a distance quantile or a record probability.
+
+Exploratory same-day 12Z replay using the locally rebuilt library, October–May dates in 2025 and 2026, scored against prior years. Recompute the neighbor reference distribution for each training fold. Count each target date once, using the longest recorded flight of either type. These are retrospective results, not verified live predictions. The rebuilt artifact differs in checksum from the deployed baseline. Confirm feature parity and refit all transforms within folds before using this as release evidence.
+
+| Displayed rank | Dates | ≥100 km | ≥120 km | ≥130 km |
+|---|---:|---:|---:|---:|
+| Below 80 | 351 | 1 | 0 | 0 |
+| 80–98 | 105 | 17 | 9 | 4 |
+| 99–100 | 4 | 3 | 1 | 0 |
+
+The four longest days ranked 95 (152.780 km one-way), 80 (149.150 km one-way), 95 (144.099 km triangle on Dec 6, 2026) and 90 (135.609 km triangle). These four cases are development examples. They cannot validate a new rule designed around them.
+
+### Independent assignments
+
+- **P1 • Outcome audit** — own wn3pg/record_labels.py. Coordinate with R1 on source revisions. Calculate daily maxima separately for triangles and one-way flights from individual records, including both on the same date. Use verified route classifications. Audit ambiguous out-and-returns, duplicates, launch geography and missing coverage. For each date compute the previous best in each class using only older eligible flights available at issuance. Distinguish an archive best from an official record. Test exceeding the prior best and reaching 95% of it. Use fixed 120, 130 and 140 km milestones as secondary diagnostics. Flag incomplete historical baselines. Deliver counts by season and route plus tests for ties and future leakage.
+- **P2 • Weather differences** — own wn3pg/record_features.py. Start from archived forecasts and synthetic fixtures. Compare unusually long days with other Excellent days of similar season, lead and rank. For triangles test early usable lift, sustained 925–850 hPa instability, weak along-ridge drift and persistence in both directions. For one-way flights test sustained tailwind, crosswind and usable lift along the downwind corridor. Test marine inversion breakup, afternoon deterioration and ensemble agreement separately. Inventory missing hourly or corridor fields before any backfill. Exclude 700 hPa wind. Never use actual launch times or observed flight tracks as forecast inputs.
+- **P3 • Benchmark and validation** — own wn3pg/record_replay.py. Start with 95th, 98th and 99th percentile rules and rank-only top K within Excellent. After P1 and P2, compare simple route-specific distance models or weighted neighbor exceedance rates using the same number of alerts. Learn from the full distance distribution to avoid fitting a classifier to four events. Evaluate within Excellent and report extreme days missed by the initial gate. Use forward seasons, training-only transformations, one vote per target date per lead, and uncertainty grouped by date. Compare precision, recall, false alerts per season and earliest useful warning. Report all covered dates and flight dates separately. Keep an untouched future window for confirmation.
+- **P4 • Shadow and display** — coordinate with R3/R5 after P3. Log private route-specific flags, model versions, support and reasons without changing the public feed. Predefine minimum event counts, acceptable alert frequency and improvement over equal-budget rank-only predictions before evaluating future outcomes. Require repeatable improvement across seasons. If evidence remains sparse, retain Excellent alone. If validated, show a small Record potential badge next to Excellent for the selected type, with an explanation of the archive benchmark. Keep Overview compact. Do not imply a guaranteed distance or an official record.
+
+P1–P3 can start independently with per-module tests. P4 depends on their scorecard. Existing R3 promotion for general XC quality does not authorize this flag. Older weather archives may support discovery only if they improve held-out WN3 results.
