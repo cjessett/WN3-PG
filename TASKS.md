@@ -51,4 +51,4 @@ Pick one ready ID, use branch `task/<ID>`, and name the ID and owner in the draf
 
 Historical WN3 M1–M4 [first validation results](docs/wn3-validation.md) are available. Prospective evaluation and M5–M6 weather inputs remain open.
 
-[Weather analogues and compact feature comparisons](docs/analogues.md) complete. The 500 hPa pilot is ready for private extraction.
+[Weather analogues and compact feature comparisons](docs/analogues.md) complete. [500 hPa replay](docs/synoptic-results.md) complete. Prospectively check free-flight gains.
