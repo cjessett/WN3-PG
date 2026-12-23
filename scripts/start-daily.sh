@@ -5,15 +5,15 @@ project=wn3-forecast-518402
 region=us-east1
 job=wn3pg-daily
 account="ridgecast-wn3@$project.iam.gserviceaccount.com"
-model=${1:-"$HOME/sb-v1.npz"}
+model=${1:-"$HOME/sb-xc-v2.npz"}
 flags=(--project="$project" --region="$region")
 digest=$(sed -n 's/^DIGEST = "\(.*\)"/\1/p' wn3pg/daily.py)
 [[ -f "$model" && $(sha256sum "$model" | cut -d' ' -f1) == "$digest" ]] || {
-  echo "Supply the frozen sb-v1.npz path" >&2
+  echo "Supply the frozen sb-xc-v2.npz path" >&2
   exit 1
 }
 bash scripts/cloud-pilot.sh daily
-gcloud storage cp "$model" "gs://$project-ridgecast-wn3/wn3pg/daily/v1/sb-v1.npz" --project="$project"
+gcloud storage cp "$model" "gs://$project-ridgecast-wn3/wn3pg/daily/v2/sb-xc-v2.npz" --project="$project"
 gcloud services enable cloudscheduler.googleapis.com --project="$project"
 gcloud run jobs add-iam-policy-binding "$job" "${flags[@]}" --role=roles/run.invoker --member="serviceAccount:$account"
 action=create

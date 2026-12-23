@@ -134,7 +134,7 @@ trap 'rm -rf "$tmp"' EXIT
 # Copy only the known pilot files. No local secrets, tracks or weather enter the build.
 mkdir -p "$tmp/build/wn3pg/reference" "$tmp/seed"
 cp cloud/Dockerfile requirements-history.txt "$tmp/build/"
-cp wn3pg/{__init__,history,lower,daily,hrrr,wn3,pilot,backfill,corridor,synoptic,wn2,wn2_range,wn2_probe,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
+cp wn3pg/{__init__,history,lower,daily,outlook,hrrr,wn3,pilot,backfill,corridor,synoptic,wn2,wn2_range,wn2_probe,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
 cp wn3pg/reference/*.json "$tmp/build/wn3pg/reference/"
 chmod -R a+rX "$tmp/build"
 personal=$(gcloud run jobs describe ridgecast-wn3 "${flags[@]}" --format=json | python3 -c '
@@ -150,6 +150,14 @@ if [[ "$personal" == yes ]]; then
   env+=",WN_USER_GRANT=/secrets/reader/grant.json"
 else
   echo 'Using the existing Ridgecast service account for WeatherNext'
+fi
+if [[ "$job" == wn3pg-daily ]]; then
+  publisher=/secrets/publish/key=ridgecast-cloudflare:latest
+  if [[ "$personal" == yes ]]; then
+    secret=(--set-secrets="/secrets/reader/grant.json=ridgecast-weather-reader:latest,$publisher")
+  else
+    secret=(--set-secrets="$publisher")
+  fi
 fi
 tag=$(find "$tmp/build" -type f -print0 | sort -z | xargs -0 cat | sha256sum | cut -c1-16)
 image="$registry/$project/ridgecast-wn3/wn3pg-pilot:$tag"

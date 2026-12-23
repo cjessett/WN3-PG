@@ -7,12 +7,12 @@ from datetime import datetime, UTC, timedelta
 from math import sin, cos, radians, tau
 
 import numpy as np
-from . import cloud_cache, synoptic
+from . import cloud_cache, synoptic, outlook
 from .history import AIR, SURFACE, SOLAR, plan, select, store
 from .hrrr import PACIFIC, RIDGE
 
-DIGEST = "e20c254821c2a22880fc9d1c15e77158e689eb93a293dcc4d4db7ab6d56ea030"
-PREFIX = "wn3pg/daily/v1"
+DIGEST = "26852e110079345f72eb122a61f9fa9b731c853b78a51b9affb28e970b38783c"
+PREFIX = "wn3pg/daily/v2"
 
 
 def lower_inputs(native,profile,steps,leads):
@@ -96,7 +96,7 @@ def main():
     if os.getenv("CLOUD_RUN_JOB")!="wn3pg-daily":
         raise RuntimeError("Use private daily job")
     bucket = cloud_cache.bucket()
-    raw = bucket.blob(PREFIX+"/sb-v1.npz").download_as_bytes()
+    raw = bucket.blob(PREFIX+"/sb-xc-v2.npz").download_as_bytes()
     if hashlib.sha256(raw).hexdigest()!=DIGEST:
         raise ValueError("Wrong model version")
     model = dict(np.load(io.BytesIO(raw),allow_pickle=False))
@@ -106,24 +106,33 @@ def main():
         start -= timedelta(days=1)
     surface,air = store(False),store(True,humidity=True)
     failed = []
+    days = {}
     for o in (0,1,3,5,7):
         day = start+timedelta(days=o)
-        if 6<=day.month<=9 or (day==now.astimezone(PACIFIC).date() and now.astimezone(PACIFIC).hour>=11):
+        if 6<=day.month<=9:
             continue
         blob = bucket.blob(f"{PREFIX}/{start}/d{o}.json")
         if blob.exists():
+            row = json.loads(blob.download_as_bytes())
+            days[str(day)] = row["public"]
+            continue
+        if now >= datetime.combine(day,datetime.min.time(),PACIFIC)+timedelta(hours=11):
             continue
         try:
             row = forecast(model,surface,air,day,o,now)
             issued = datetime.now(UTC)
             if issued>=datetime.fromisoformat(row["cutoff"]):
                 raise ValueError("Late score")
+            row["public"] = outlook.outlook(model,o,row["inputs"],row["scores"])
             row["issued_utc"] = issued.isoformat()
             blob.upload_from_string(json.dumps(row,allow_nan=False),if_generation_match=0)
-            print(day,row["scores"])
+            days[str(day)] = row["public"]
+            print(day,row["public"])
         except Exception as exc:
             print(day,type(exc).__name__)
             failed.append(o)
+    if days:
+        outlook.publish(datetime.combine(start,datetime.min.time(),UTC)+timedelta(hours=12),days)
     if failed:
         raise RuntimeError(f"Missing leads {failed}")
 

@@ -66,6 +66,9 @@ def evaluate(rows, model):
 
 if __name__ == "__main__":
     model = {}
-    report = evaluate(run(sys.argv[1],sys.argv[2],lambda rs:rs),model)
+    training = run(sys.argv[1],sys.argv[2],lambda rs:rs)
+    report = evaluate(training,model)
+    from .outlook import enrich
+    enrich(model,training)
     np.savez_compressed(sys.argv[3],**model)
     print(json.dumps(report,allow_nan=False))
