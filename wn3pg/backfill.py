@@ -13,6 +13,29 @@ LIMITS = (20, 200, 500, 3200)
 OFFSETS = (0, 1, 3, 5, 7)
 
 
+def member_winds(air, day, offset, now):
+    """Keep native u,v aligned across all sites, leads and levels in one read."""
+    import numpy as np
+    from .history import AIR, plan, select
+
+    init, _, leads, steps = plan(day, offset, now)
+    lon = sorted(set(corridor.GRID["air"] + corridor.WEST_GRID["air"]))
+    data = select(air, init, AIR[1:3], steps, True,
+                  longitudes=[x % 360 for x in lon], latitude=34.5)
+    if not np.allclose(data.lon.values - 360, lon, rtol=0, atol=1e-4) or not np.isclose(
+        data.lat.item(), 34.5
+    ):
+        raise ValueError("Unexpected route grid")
+    return dict(
+        format="wn3pg-members-v1", date=str(day), offset_days=offset,
+        init_utc=init.strftime("%Y-%m-%dT%H:%M:%SZ"), lon=lon, lat=34.5,
+        levels_hpa=[850, 700], leads=steps, local_hour_leads=leads,
+        dimensions=["lon", "lead_time", "level", "sample"],
+        fields={k: data[k].transpose("lon", "lead_time", "level", "sample")
+                .values.astype(float).round(3).tolist() for k in AIR[1:3]},
+    )
+
+
 def targets():
     day = date(2026, 12, 19)
     while day >= date(2024, 1, 1):
@@ -22,7 +45,8 @@ def targets():
         day -= timedelta(days=1)
 
 
-def run(bucket, limit=20, *, route=False, west=False, upper_only=False):
+def run(bucket, limit=20, *, route=False, west=False, upper_only=False, members=False):
+    upper_only = upper_only or members
     route = route or west or upper_only
     if limit not in ((20, 3600) if route else LIMITS):
         raise ValueError(f"Expected a batch size in {LIMITS}")
@@ -40,6 +64,8 @@ def run(bucket, limit=20, *, route=False, west=False, upper_only=False):
             if upper_only
             else (corridor.WEST_PREFIX if west else corridor.PREFIX)
         )
+        if members:
+            output = "wn3pg/members-v1/"
         known = {
             blob.name.removeprefix(output)
             for blob in bucket.list_blobs(prefix=output, delimiter="/")
@@ -59,6 +85,8 @@ def run(bucket, limit=20, *, route=False, west=False, upper_only=False):
         raise RuntimeError(
             "More than 3200 pending pairs. Verify the private cache first."
         )
+    if members and limit == 3600 and len(pending) > 3553:
+        raise RuntimeError("Complete the 20-pair members pilot first")
     batch = pending[:limit]
     print(f"Backfill {len(batch)} selected from {len(pending)} pending", flush=True)
     saved = size = 0
@@ -82,7 +110,9 @@ def run(bucket, limit=20, *, route=False, west=False, upper_only=False):
             )
         print(f"Backfill reading {name}", flush=True)
         try:
-            if upper_only:
+            if members:
+                record = member_winds(air, day, offset, datetime.now(UTC))
+            elif upper_only:
                 record = synoptic.extract(air, day, offset, datetime.now(UTC))
             elif route:
                 sb = json.loads(originals[name].download_as_bytes())
@@ -133,7 +163,7 @@ def run(bucket, limit=20, *, route=False, west=False, upper_only=False):
 
 if __name__ == "__main__":
     job = os.getenv("CLOUD_RUN_JOB")
-    if job not in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west", "wn3pg-synoptic"):
+    if job not in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west", "wn3pg-synoptic", "wn3pg-members"):
         raise SystemExit("Use bash scripts/cloud-pilot.sh backfill")
     report = "wn3pg/reports/" + os.environ["BATCH_ID"] + ".json"
     bucket = cloud_cache.bucket()
@@ -143,6 +173,7 @@ if __name__ == "__main__":
             int(os.environ.get("BATCH_LIMIT", "20")),
             route=job == "wn3pg-corridor",
             west=job == "wn3pg-west",
+            members=job == "wn3pg-members",
             upper_only=job == "wn3pg-synoptic",
         )
     )
