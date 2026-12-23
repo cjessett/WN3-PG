@@ -59,6 +59,23 @@ def describe(scores, labels):
     return result
 
 
+def window(east, west):
+    """Conservative summaries over sampled sites and times on both routes."""
+    sides = (east, west)
+    out = {
+        "light_floor": min(r["joint_light_fraction"] for r in sides),
+        "warming_floor": min(r["min_warming"] for r in sides),
+        "solar_floor": min(r["min_solar_sum"] for r in sides),
+        "surface_growth": max(r["max_surface_growth"] for r in sides),
+    }
+    for key, extreme in (("min_lapse", min), ("worst_speed_850", max),
+                         ("worst_speed_700", max)):
+        values = [extreme(r[f"{key}_{h}"] for r in sides) for h in (11, 12, 15)]
+        out[key] = extreme(values)
+        out[key + "_change"] = values[-1] - values[0]
+    return {"window:" + k: v for k, v in out.items()}
+
+
 def evaluate(rows, names):
     labels, values = zip(*rows)
     x = np.asarray(values, float)
@@ -72,18 +89,22 @@ def evaluate(rows, names):
             beta = np.linalg.lstsq(seasonal[fit], x[fit, j], rcond=None)[0]
             x[:, j] -= seasonal @ beta
     z = standardize(x, fit)
-    keep = select_columns(z[fit, :-3], y[fit])
+    original = [i for i, n in enumerate(names[:-3]) if not n.startswith("window:")]
+    keep = [original[i] for i in select_columns(z[fit][:, original], y[fit])]
     local = list(range(31))
     extra = [i for i, n in enumerate(names) if n.startswith("layer:")]
     syn = [i for i, n in enumerate(names) if n.startswith("syn:")]
+    win = [i for i, n in enumerate(names) if n.startswith("window:")]
     calendar = list(range(len(names) - 3, len(names)))
     report = {"selected": [names[j] for j in keep]}
     candidates = {}
     for mode, cols in [
         ("local", local),
+        ("window", local + win),
+        *([("combined", local + syn + win)] if syn else []),
         ("layers", local + extra),
         *([("synoptic", local + syn)] if syn else []),
-        ("all", list(range(len(names) - 3))),
+        ("all", original),
         ("compact", keep),
     ]:
 
@@ -93,7 +114,7 @@ def evaluate(rows, names):
         model = _fit(data(fit), data(stop))
         pred = model.predict(x[:, cols + calendar], num_threads=1)
         candidates[mode] = pred
-        if mode in ("local", "synoptic"):
+        if mode in ("local", "synoptic", "window", "combined"):
             refit = np.zeros(len(x))
             for query, library in ((cal, fit | stop), (test, fit | stop | cal)):
                 a, b, w = data(library)
@@ -108,7 +129,7 @@ def evaluate(rows, names):
                     num_boost_round=model.best_iteration,
                 )
                 refit[query] = full.predict(data(query)[0], num_threads=1)
-            candidates["tree_expanding" if mode == "local" else "tree_synoptic"] = refit
+            candidates["tree_expanding" if mode == "local" else "tree_" + mode] = refit
         if mode in ("compact", "local"):
             scores, idx = neighbours(z[:, cols], fit, cal | test, y)
             arr = np.zeros(len(x))
@@ -125,6 +146,13 @@ def evaluate(rows, names):
         z_full = standardize(x[:, local], library)
         score, near = neighbours(z_full, library, query, y)
         candidates.setdefault("knn_expanding", np.zeros(len(x)))[query] = score
+        for mode, cols in [("window", local + win), ("combined", local + syn + win)]:
+            if mode == "combined" and not syn:
+                continue
+            zw = standardize(x[:, cols], library)
+            candidates.setdefault("knn_" + mode, np.zeros(len(x)))[query] = neighbours(
+                zw, library, query, y
+            )[0]
         if syn:
             zs = standardize(x[:, local + syn], library)
             candidates.setdefault("knn_synoptic", np.zeros(len(x)))[query] = neighbours(
@@ -220,6 +248,7 @@ def run(sb, east, west, archive, syn=None):
                 fields.update(
                     {"syn:" + k: r["features"][k] for k in sorted(r["features"])}
                 )
+            fields.update(window(e["features"], w["features"]))
             columns = local + list(fields) + ["sin", "cos", "weekend"]
             if names is not None and names != columns:
                 raise ValueError("Inconsistent features")
