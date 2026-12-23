@@ -45,7 +45,16 @@ def targets():
         day -= timedelta(days=1)
 
 
-def run(bucket, limit=20, *, route=False, west=False, upper_only=False, members=False, lowair=False):
+def gap_targets():
+    for _, day, o in targets():
+        if o==0:
+            for lead in (2,4,6):
+                if day-timedelta(days=lead)>=date(2024,1,1):
+                    yield f"{day}-d{lead}.json",day,lead
+
+
+def run(bucket, limit=20, *, route=False, west=False, upper_only=False, members=False, lowair=False, gaps=False):
+    route = route or gaps
     upper_only = upper_only or members or lowair
     route = route or west or upper_only
     if limit not in ((20, 3600) if route else LIMITS):
@@ -68,13 +77,15 @@ def run(bucket, limit=20, *, route=False, west=False, upper_only=False, members=
             output = "wn3pg/members-v2/"
         if lowair:
             output = "wn3pg/lowair-v1/"
+        if gaps:
+            output = "wn3pg/gaps-v1/"
         known = {
             blob.name.removeprefix(output)
             for blob in bucket.list_blobs(prefix=output, delimiter="/")
         }
         if sum(name in originals for name, _, _ in targets()) != 3573:
             raise RuntimeError("Expected the verified 3573 SB samples")
-        if limit == 3600 and not any(name in known for name, _, _ in targets()):
+        if not gaps and limit == 3600 and not any(name in known for name, _, _ in targets()):
             raise RuntimeError("Complete a corridor or synoptic pilot before finish")
     pending = [
         row
@@ -83,6 +94,10 @@ def run(bucket, limit=20, *, route=False, west=False, upper_only=False, members=
         and row[0] not in known
         and row[0] + ".missing" not in known
     ]
+    if gaps:
+        pending = [r for r in gap_targets() if r[0] not in known and r[0]+".missing" not in known]
+        if limit == 3600 and sum(n in known for n,_,_ in gap_targets())<20:
+            raise RuntimeError("Run a successful gaps pilot first")
     if limit == 3200 and len(pending) > limit:
         raise RuntimeError(
             "More than 3200 pending pairs. Verify the private cache first."
@@ -101,8 +116,8 @@ def run(bucket, limit=20, *, route=False, west=False, upper_only=False, members=
     reasons = {}
     streak = 0
     if batch:
-        surface, air = None if upper_only else store(False), store(True, humidity=True) if lowair else store(True)
-        if route and not upper_only:
+        surface, air = None if upper_only else store(False), store(True, humidity=True) if lowair or gaps else store(True)
+        if route and not upper_only and not gaps:
             locate = corridor.west_geometry if west else corridor.additional
             geometry = (
                 locate(surface, "surface"),
@@ -117,7 +132,10 @@ def run(bucket, limit=20, *, route=False, west=False, upper_only=False, members=
             )
         print(f"Backfill reading {name}", flush=True)
         try:
-            if lowair:
+            if gaps:
+                from .daily import historical_inputs
+                record = historical_inputs(surface,air,day,offset,datetime.now(UTC))
+            elif lowair:
                 from .lower import profile925
                 record = profile925(air, day, offset, datetime.now(UTC))
             elif members:
@@ -173,7 +191,7 @@ def run(bucket, limit=20, *, route=False, west=False, upper_only=False, members=
 
 if __name__ == "__main__":
     job = os.getenv("CLOUD_RUN_JOB")
-    if job not in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west", "wn3pg-synoptic", "wn3pg-members", "wn3pg-lowair"):
+    if job not in ("wn3pg-backfill", "wn3pg-corridor", "wn3pg-west", "wn3pg-synoptic", "wn3pg-members", "wn3pg-lowair","wn3pg-gaps"):
         raise SystemExit("Use bash scripts/cloud-pilot.sh backfill")
     report = "wn3pg/reports/" + os.environ["BATCH_ID"] + ".json"
     bucket = cloud_cache.bucket()
@@ -181,6 +199,7 @@ if __name__ == "__main__":
         run(
             bucket,
             int(os.environ.get("BATCH_LIMIT", "20")),
+            gaps=job == "wn3pg-gaps",
             route=job == "wn3pg-corridor",
             west=job == "wn3pg-west",
             lowair=job == "wn3pg-lowair",

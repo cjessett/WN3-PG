@@ -60,10 +60,15 @@ if [[ "$mode" == daily || "$mode" == daily-status || "$mode" == daily-logs ]]; t
   prefix=daily-
   mode=${mode#daily-}
 fi
+if [[ "$mode" == gaps || "$mode" == gaps-status || "$mode" == gaps-logs ]]; then
+  job=wn3pg-gaps
+  prefix=gaps-
+  mode=${mode#gaps-}
+fi
 case "$mode" in
   daily)
     [[ $# == 1 ]] || exit 2
-    limit=5
+    limit=8
     mode=cloud-build
     args=(--command=python --args=-m,wn3pg.daily)
     ;;
@@ -73,7 +78,7 @@ case "$mode" in
     mode=cloud-build
     args=(--command=python --args=-m,wn3pg.lower)
     ;;
-  corridor|west|synoptic|wn2|members|lowair)
+  corridor|west|synoptic|wn2|members|lowair|gaps)
     limit=20
     if [[ $# == 2 && "$2" == finish ]]; then
       limit=3600
@@ -104,7 +109,7 @@ case "$mode" in
   logs) exec gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="'"$job"'"' --project="$project" --limit=35 --format='value(timestamp,textPayload)' ;;
   status) exec gcloud run jobs executions list --job="$job" "${flags[@]}" --limit=5 ;;
   run|cloud-build|results) ;;
-  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results|backfill|backfill-status|backfill-logs|corridor [finish]|corridor-status|corridor-logs|west [finish]|west-status|west-logs|synoptic [finish]|synoptic-status|synoptic-logs|wn2 [finish]|wn2-status|wn2-logs|members [finish]|members-status|members-logs|lower|lower-status|lower-logs|lowair [finish]|lowair-status|lowair-logs|daily|daily-status|daily-logs]' >&2; exit 2 ;;
+  *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results|backfill|backfill-status|backfill-logs|corridor [finish]|corridor-status|corridor-logs|west [finish]|west-status|west-logs|synoptic [finish]|synoptic-status|synoptic-logs|wn2 [finish]|wn2-status|wn2-logs|members [finish]|members-status|members-logs|lower|lower-status|lower-logs|lowair [finish]|lowair-status|lowair-logs|daily|daily-status|daily-logs|gaps [finish]|gaps-status|gaps-logs]' >&2; exit 2 ;;
 esac
 if [[ "$finish" == yes ]]; then
   gcloud run jobs executions list --job="$job" "${flags[@]}" --format=json | python3 -c '

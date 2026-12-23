@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 route=${1:-corridor}
-[[ "$route" == corridor || "$route" == west || "$route" == synoptic || "$route" == members || "$route" == lowair || "$route" == wn2 ]] || exit 2
+[[ "$route" == corridor || "$route" == west || "$route" == synoptic || "$route" == members || "$route" == lowair || "$route" == gaps || "$route" == wn2 ]] || exit 2
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 version=v1
@@ -17,7 +17,7 @@ import json,sys
 root=Path(sys.argv[1])
 files=sorted(root.glob('????-??-??-d?.json'))
 gaps=list(root.glob('????-??-??-d?.json.missing'))
-expected=2414 if sys.argv[2]=="wn2" else 3573
+expected={"wn2":2414,"gaps":2142}.get(sys.argv[2],3573)
 if len(files)+len(gaps)!=expected or not files:
     raise SystemExit(f"Archive incomplete. Saved {len(files)}, gaps {len(gaps)}")
 with ZipFile(f'data/{sys.argv[2]}.zip','w',ZIP_DEFLATED) as z:

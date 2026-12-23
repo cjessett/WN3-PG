@@ -74,8 +74,8 @@ def rank(model, offset, target, vector):
     return float(np.average(y[ix],weights=1/np.maximum(dist[ix],1e-6)))
 
 
-def forecast(model,surface,air,day,o,now):
-    init,valid,leads,steps = plan(day,o,now,prospective=True)
+def inputs(surface,air,day,o,now,*,prospective):
+    init,valid,leads,steps = plan(day,o,now,prospective=prospective)
     hours = (8,11,15)
     g = select(surface,init,SURFACE,[leads[h] for h in hours])
     ground = {h:{k:float(g[k].isel(lead_time=i).item()) for k in SURFACE}
@@ -86,10 +86,47 @@ def forecast(model,surface,air,day,o,now):
     fields = read([AIR[0],AIR[3]],[850,700])
     fields.update(read(AIR[1:3],[850]))
     low = read(AIR+["specific_humidity"],[925])
-    syn = synoptic.extract(air,day,o,now,prospective=True)["features"]
-    xs = vectors(model,day,o,leads,ground,dict(fields=fields,leads=steps),dict(fields=low),syn)
-    return dict(target=str(day),offset=o,init=init.isoformat(),cutoff=valid[11].isoformat(),
-                model=DIGEST,inputs=xs,scores={k:rank(model,o,k,x) for k,x in xs.items()})
+    syn = synoptic.extract(air,day,o,now,prospective=prospective)["features"]
+    return init,valid,leads,ground,dict(fields=fields,leads=steps),dict(fields=low),syn
+
+
+def historical_inputs(surface,air,day,o,now):
+    init,_,leads,ground,native,low,syn = inputs(surface,air,day,o,now,prospective=False)
+    zeros = {f"{o}_{k}":[0.,0.,0.] for k in syn if k.startswith("z500_")}
+    xs = vectors(zeros,day,o,leads,ground,native,low,syn)
+    return dict(format="wn3pg-gaps-v1",date=str(day),offset=o,init=init.isoformat(),
+                raw=xs,syn_keys=sorted(syn))
+
+
+def forecast(model,surface,air,day,o,now):
+    init,valid,leads,ground,native,low,syn = inputs(surface,air,day,o,now,prospective=True)
+    # Every target has its own weather. Only the historical libraries differ.
+    libraries = (o-1,o+1) if o in (2,4,6) and str(o) not in model else (o,)
+    def evaluate(k):
+        xs = vectors(model,day,k,leads,ground,native,low,syn)
+        return dict(inputs=xs,scores={t:rank(model,k,t,x) for t,x in xs.items()})
+    row = dict(target=str(day),offset=o,init=init.isoformat(),cutoff=valid[11].isoformat(),
+               model=DIGEST,libraries=libraries)
+    if len(libraries)==1:
+        row.update(evaluate(o))
+    else:
+        row["components"] = {k:evaluate(k) for k in libraries}
+    return row
+
+
+def public_row(model,row):
+    if "components" not in row:
+        return outlook.outlook(model,row["offset"],row["inputs"],row["scores"])
+    a,b = [outlook.outlook(model,int(k),part["inputs"],part["scores"])
+           for k,part in row["components"].items()]
+    result = {k:round((a[k]+b[k])/2) for k in ("triangle100","free100")}
+    result["route"] = a["route"] if a["route"]==b["route"] else "mixed"
+    result["launch"] = None
+    if a["launch"] and b["launch"]:
+        lo,hi = [5*round((x+y)/10) for x,y in zip(a["launch"],b["launch"])]
+        if lo<hi:
+            result["launch"] = [lo,hi]
+    return result
 
 
 def main():
@@ -107,7 +144,7 @@ def main():
     surface,air = store(False),store(True,humidity=True)
     failed = []
     days = {}
-    for o in (0,1,3,5,7):
+    for o in range(8):
         day = start+timedelta(days=o)
         if 6<=day.month<=9:
             continue
@@ -123,7 +160,7 @@ def main():
             issued = datetime.now(UTC)
             if issued>=datetime.fromisoformat(row["cutoff"]):
                 raise ValueError("Late score")
-            row["public"] = outlook.outlook(model,o,row["inputs"],row["scores"])
+            row["public"] = public_row(model,row)
             row["issued_utc"] = issued.isoformat()
             blob.upload_from_string(json.dumps(row,allow_nan=False),if_generation_match=0)
             days[str(day)] = row["public"]

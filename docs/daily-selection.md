@@ -63,3 +63,9 @@ Use sb-xc-v2.npz with the updated setup script. The new job retains the existing
 Percentiles use midranks against leave-one-out scores for the same lead. The launch window spans the 10th to 90th percentiles of daily median reported takeoffs among 15 nearby weather profiles, rounded out to five minutes. Require at least five reporting days. This is an estimate of pilot behavior, not thermal onset. The route tendency uses distance-weighted top-scoring flight types among at least five XC60 days, with a 60% threshold. Mixed includes insufficient information.
 
 In an exploratory 2026 replay using earlier years, the same-day launch window included 75 of 109 daily medians on days with estimates and recorded flights. Twelve more flight days lacked enough data. Midpoint mean absolute error was 47 minutes. Directional route calls were sparse and unreliable (4 of 7 correct same day and 0 of 5 at seven days). Treat the route row strictly as a historical tendency.
+
+## Consecutive days
+
+The 12 UTC job now covers offsets 0 through 7 in season. Days 2, 4 and 6 use their own WN3 fields and two adjacent historical libraries. Each library applies its own seasonal adjustment and percentile reference to the target weather. Average the two percentiles, require agreement for route direction and require both launch estimates before averaging their endpoints. These three leads lack independent replay validation. Compare them separately in prospective scoring. Reruns retain previously issued forecasts and skip expired local days.
+
+To collect missing historical libraries, use `bash scripts/cloud-pilot.sh gaps` then `bash scripts/cloud-pilot.sh gaps finish` after checking the pilot. The 2,142 eligible targets exclude pre-archive runs. `bash scripts/export-corridor.sh gaps` exports unadjusted training vectors. Fit 500 hPa seasonal adjustments on the training subset only. This separate job does not replace the running model.
