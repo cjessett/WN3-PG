@@ -207,6 +207,9 @@ if __name__ == "__main__":
             upper_only=job == "wn3pg-synoptic",
         )
     )
+    if job=="wn3pg-gaps" and os.environ.get("BATCH_LIMIT")=="3600" and not json.loads(summary)["remaining"]:
+        from .operations import train
+        summary=json.dumps(dict(json.loads(summary),evaluation=train(bucket)))
     print("Backfill", summary)
     bucket.blob(report).upload_from_string(
         summary + "\n", content_type="application/json", if_generation_match=0

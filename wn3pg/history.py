@@ -133,15 +133,17 @@ def store(upper, *, humidity=False):
     return ds
 
 
-def plan(day, offset, now, *, prospective=False):
+def plan(day, offset, now, *, prospective=False, cycle=12):
     if not 0 <= offset <= 14:
         raise ValueError("Expected a day offset from 0 to 14")
-    init = datetime.combine(day - timedelta(days=offset), time(12), UTC)
+    if cycle not in (0,6,12,18) or (not prospective and cycle!=12):
+        raise ValueError("Invalid initialization")
+    init = datetime.combine(day - timedelta(days=offset), time(cycle), UTC)
     valid = {
         h: datetime.combine(day, time(h), PACIFIC).astimezone(UTC) for h in range(8, 16)
     }
     if prospective:
-        if not init <= now < valid[11]:
+        if not init <= now < valid[11] or init >= valid[8]:
             raise ValueError("Outside prospective issue window")
     elif valid[15] > now - timedelta(hours=1):
         raise ValueError(
@@ -173,7 +175,7 @@ def select(ds, init, fields, steps, upper=False, checkpoint=None, *, longitudes=
     if run.is_processed.item() != 1 or run.max_lead_hours.values != np.timedelta64(
         360, "h"
     ):
-        raise UnavailableCycle("Requested 12 UTC run is unavailable or incomplete")
+        raise UnavailableCycle("Requested run is unavailable or incomplete")
     cell = run.sel(lat=latitude, lon=POINT[1] % 360 if longitudes is None else longitudes, method="nearest")
     coords = {"lead_time": np.array(steps, dtype="timedelta64[h]")}
     if upper:

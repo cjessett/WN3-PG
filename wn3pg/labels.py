@@ -11,8 +11,8 @@ preferring corrections from the latest check (recent file wins ties).
 
 Use reported points literally, including zero scores on long flights. The top
 route is the highest scorer's XContest category, not necessarily the longest
-flight's category. FREE_FLIGHT cannot distinguish out-and-backs from straight
-flights. Launch times reflect actual pilot behavior, not thermal onset.
+flight's category. Use Ridgecast routeType. Out-and-returns belong with triangles.
+The label is a scoring category, not an independent GPS check. Launch times reflect actual pilot behavior, not thermal onset.
 """
 
 import json
@@ -26,7 +26,7 @@ from zoneinfo import ZoneInfo
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 SB_LAUNCHES = {"EJ Bowl", "Skyport", "VOR"}
-TRIANGLES = {"FREE_TRIANGLE", "FAI_TRIANGLE"}
+TRIANGLES = {"FREE_TRIANGLE", "FAI_TRIANGLE", "OUT_AND_RETURN", "OUT_RETURN"}
 
 
 @dataclass(frozen=True)

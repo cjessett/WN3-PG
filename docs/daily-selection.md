@@ -69,3 +69,26 @@ In an exploratory 2026 replay using earlier years, the same-day launch window in
 The 12 UTC job now covers offsets 0 through 7 in season. Days 2, 4 and 6 use their own WN3 fields and two adjacent historical libraries. Each library applies its own seasonal adjustment and percentile reference to the target weather. Average the two percentiles, require agreement for route direction and require both launch estimates before averaging their endpoints. These three leads lack independent replay validation. Compare them separately in prospective scoring. Reruns retain previously issued forecasts and skip expired local days.
 
 To collect missing historical libraries, use `bash scripts/cloud-pilot.sh gaps` then `bash scripts/cloud-pilot.sh gaps finish` after checking the pilot. The 2,142 eligible targets exclude pre-archive runs. `bash scripts/export-corridor.sh gaps` exports unadjusted training vectors. Fit 500 hPa seasonal adjustments on the training subset only. This separate job does not replace the running model.
+
+## Four-cycle upgrade
+
+Deploy the Ridgecast Worker with the optional downwind field first. Run `bash scripts/update-cycles.sh` for existing installations. Poll every half hour during October–May. Look for the latest 00/06/12/18 UTC initialization at least three hours old. Require both stores processed to 360 hours. Missing or interim cycles can be skipped. A completion marker prevents repeated inference. A failed lead can retry until the next cycle. This adds scheduler, storage and compute activity. Only 12 UTC was used for training. Report the other cycles separately. The target date is UTC initialization date plus offset, with weather sampled by Pacific local hour. Never regenerate a same-day morning forecast from 18 UTC. Carry the last pre-launch row on the display if available, without writing a new observation.
+
+Ridgecast uses routeType. Count FREE_TRIANGLE, FAI_TRIANGLE and explicit out-and-return labels together. FREE_FLIGHT represents one-way in the product. The archive has scoring labels, not verified endpoints. E/W estimates the downwind direction, not the recorded track. Require more than 1 m/s along the 103° ridge axis in the same direction at both 925 and 850 hPa at 11, noon and 15 Pacific for at least 65% of paired members. This heuristic needs validation.
+
+After the gaps pilot, `bash scripts/cloud-pilot.sh gaps finish` reads the private feature records and Ridgecast public flight archive, runs expanding 2025/26 tests and fits the three additional neighbor libraries. The first successful fit writes a private immutable extension. Later cycles use it automatically. Neighboring libraries remain the fallback until then. Inspect the Backfill summary for direct top-24 hits. This is not a head-to-head validation against the blend.
+
+The 12 UTC job matches issued forecasts against checked flight days aged 2–35 days. Private reports in wn3pg/monitor/YYYY-MM-DD.json separate cycle, lead and blended vs direct estimates. They count top-decile XC60 hits and route correctness on XC60 days, plus launch midpoint and distance median errors. Missing labels stay separate. Monitor errors are logged independently of forecast publication.
+
+## Historical XC rates and distance
+
+Reproduce with `python -m wn3pg.reliability ZIP_FOLDER RIDGECAST_FOLDER MODEL_NPZ`. Use each year's prior library and leave-one-out reference ranks for the five historical leads. Repeated target dates across leads count separately. The larger of the two ranks determines the band.
+
+|Rank|XC60 observations|Middle half of daily longest flights on reporting days|
+|---|---|---|
+|0–49|8/852|6–14 km|
+|50–74|35/678|8–30 km|
+|75–89|85/466|11–56 km|
+|90–100|136/303|22–100 km|
+
+An alternative using the median of 15 nearby reporting days per scoring model had mean absolute error 18.0 km vs 24.0 in 2025 and 20.8 vs 26.7 in 2026. On 100 km days the 2026 error was 70 km. Show historical ranges instead of treating the median as a ceiling. The route percentile gap did not provide stable confidence. Gaps of 25+ points picked the correct top scoring type on 6/9 XC60 appearances in 2025 and 3/6 in 2026. No route probability is displayed.

@@ -86,7 +86,7 @@ class LabelsTest(unittest.TestCase):
         self.assertEqual(row["launch_p50_min"], 1080)
 
     def test_both_triangle_scores_map_to_one_outcome(self):
-        for route in ("FAI_TRIANGLE", "FREE_TRIANGLE", "FREE_FLIGHT"):
+        for route in ("FAI_TRIANGLE", "FREE_TRIANGLE", "OUT_AND_RETURN", "FREE_FLIGHT"):
             row, = self.read({"2026-01-01": bucket(flight("2026-01-01T18:00Z", routeType=route)),
                               "2026-01-02": bucket()})
             self.assertEqual(row["top_triangle"], int(route != "FREE_FLIGHT"))

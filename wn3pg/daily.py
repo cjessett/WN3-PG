@@ -1,4 +1,4 @@
-"""Private, first-write daily rankings for the 12 UTC initialization."""
+"""Private, first-write daily rankings for the four UTC cycles."""
 import hashlib
 import io
 import json
@@ -74,8 +74,8 @@ def rank(model, offset, target, vector):
     return float(np.average(y[ix],weights=1/np.maximum(dist[ix],1e-6)))
 
 
-def inputs(surface,air,day,o,now,*,prospective):
-    init,valid,leads,steps = plan(day,o,now,prospective=prospective)
+def inputs(surface,air,day,o,now,*,prospective,cycle=12):
+    init,valid,leads,steps = plan(day,o,now,prospective=prospective,cycle=cycle)
     hours = (8,11,15)
     g = select(surface,init,SURFACE,[leads[h] for h in hours])
     ground = {h:{k:float(g[k].isel(lead_time=i).item()) for k in SURFACE}
@@ -86,7 +86,7 @@ def inputs(surface,air,day,o,now,*,prospective):
     fields = read([AIR[0],AIR[3]],[850,700])
     fields.update(read(AIR[1:3],[850]))
     low = read(AIR+["specific_humidity"],[925])
-    syn = synoptic.extract(air,day,o,now,prospective=prospective)["features"]
+    syn = synoptic.extract(air,day,o,now,prospective=prospective,cycle=cycle)["features"]
     return init,valid,leads,ground,dict(fields=fields,leads=steps),dict(fields=low),syn
 
 
@@ -98,15 +98,30 @@ def historical_inputs(surface,air,day,o,now):
                 raw=xs,syn_keys=sorted(syn))
 
 
-def forecast(model,surface,air,day,o,now):
-    init,valid,leads,ground,native,low,syn = inputs(surface,air,day,o,now,prospective=True)
+def direction(native,low,leads):
+    # Positive points east along the 103-degree ridge. Use paired members.
+    fractions=[]
+    for profile in (native,low):
+        u,v=[np.asarray(profile["fields"][k])[:,0,:] for k in AIR[1:3]]
+        along=u*sin(RIDGE)+v*cos(RIDGE)
+        t=(np.array([leads[h] for h in (11,12,15)])-native["leads"][0])/6
+        fractions.append(along[0]+t[:,None]*(along[1]-along[0]))
+    wind=np.asarray(fractions)
+    for sign,label in ((1,"E"),(-1,"W")):
+        if ((sign*wind>1).all(axis=(0,1))).mean()>=.65:
+            return label
+    return None
+
+
+def forecast(model,surface,air,day,o,now,cycle=12):
+    init,valid,leads,ground,native,low,syn = inputs(surface,air,day,o,now,prospective=True,cycle=cycle)
     # Every target has its own weather. Only the historical libraries differ.
     libraries = (o-1,o+1) if o in (2,4,6) and str(o) not in model else (o,)
     def evaluate(k):
         xs = vectors(model,day,k,leads,ground,native,low,syn)
         return dict(inputs=xs,scores={t:rank(model,k,t,x) for t,x in xs.items()})
     row = dict(target=str(day),offset=o,init=init.isoformat(),cutoff=valid[11].isoformat(),
-               model=DIGEST,libraries=libraries)
+               model=DIGEST,libraries=libraries,downwind=direction(native,low,leads))
     if len(libraries)==1:
         row.update(evaluate(o))
     else:
@@ -129,38 +144,81 @@ def public_row(model,row):
     return result
 
 
+def latest_cycle(now):
+    # Allow three hours for processing, then poll until both stores are ready.
+    t=now.astimezone(UTC)-timedelta(hours=3)
+    return t.replace(hour=t.hour//6*6,minute=0,second=0,microsecond=0)
+
+
+def cycle_path(init):
+    # Retain the original morning archive layout.
+    root=f"{PREFIX}/{init.date()}"
+    return root if init.hour==12 else root+f"/{init.hour:02d}Z"
+
+
+def ready(ds,init):
+    stamp=np.datetime64(init.replace(tzinfo=None),"s")
+    if stamp not in ds.indexes["init_time"]:
+        return False
+    run=ds.sel(init_time=stamp)
+    return (run.is_processed.load().item()==1 and
+            run.max_lead_hours.load().values==np.timedelta64(360,"h"))
+
+
 def main():
     if os.getenv("CLOUD_RUN_JOB")!="wn3pg-daily":
         raise RuntimeError("Use private daily job")
     bucket = cloud_cache.bucket()
+    from .operations import monitor, load_candidates
+    now=datetime.now(UTC)
+    init=latest_cycle(now)
+    start=init.date()
+    root=cycle_path(init)
+    done=bucket.blob(root+"/published.json")
+    if done.exists():
+        print("Cycle already published",init)
+        return
+    surface,air=store(False),store(True,humidity=True)
+    if not all(ready(ds,init) for ds in (surface,air)):
+        print("Waiting for common WN3 cycle",init)
+        return
     raw = bucket.blob(PREFIX+"/sb-xc-v2.npz").download_as_bytes()
     if hashlib.sha256(raw).hexdigest()!=DIGEST:
         raise ValueError("Wrong model version")
-    model = dict(np.load(io.BytesIO(raw),allow_pickle=False))
-    now = datetime.now(UTC)
-    start = now.date()
-    if now.hour<12:
-        start -= timedelta(days=1)
-    surface,air = store(False),store(True,humidity=True)
-    failed = []
-    days = {}
+    model=dict(np.load(io.BytesIO(raw),allow_pickle=False))
+    version=load_candidates(bucket,model)
+    failed=[]
+    days={}
     for o in range(8):
-        day = start+timedelta(days=o)
+        day=start+timedelta(days=o)
         if 6<=day.month<=9:
             continue
-        blob = bucket.blob(f"{PREFIX}/{start}/d{o}.json")
+        blob=bucket.blob(f"{root}/d{o}.json")
         if blob.exists():
             row = json.loads(blob.download_as_bytes())
             days[str(day)] = row["public"]
             continue
-        if now >= datetime.combine(day,datetime.min.time(),PACIFIC)+timedelta(hours=11):
+        if o==0 and (init.hour==18 or now>=datetime.combine(day,datetime.min.time(),PACIFIC)+timedelta(hours=11)):
+            # Keep the last pre-launch estimate on the display, never rescore it.
+            for prior in (12,6,0):
+                if prior>=init.hour:
+                    continue
+                earlier=bucket.blob(cycle_path(init.replace(hour=prior))+"/d0.json")
+                if earlier.exists():
+                    days[str(day)]=json.loads(earlier.download_as_bytes())["public"]
+                    break
             continue
         try:
-            row = forecast(model,surface,air,day,o,now)
+            row = forecast(model,surface,air,day,o,now,cycle=init.hour)
+            row["extension"]=version
             issued = datetime.now(UTC)
             if issued>=datetime.fromisoformat(row["cutoff"]):
                 raise ValueError("Late score")
             row["public"] = public_row(model,row)
+            p=row["public"]
+            if row["downwind"] and (p["free100"]>p["triangle100"] or
+                    (p["free100"]==p["triangle100"] and p["route"]=="free")):
+                p["downwind"]=row["downwind"]
             row["issued_utc"] = issued.isoformat()
             blob.upload_from_string(json.dumps(row,allow_nan=False),if_generation_match=0)
             days[str(day)] = row["public"]
@@ -168,10 +226,16 @@ def main():
         except Exception as exc:
             print(day,type(exc).__name__)
             failed.append(o)
-    if days:
-        outlook.publish(datetime.combine(start,datetime.min.time(),UTC)+timedelta(hours=12),days)
+    if days and (not failed or len(days)>1):
+        outlook.publish(init,days)
     if failed:
         raise RuntimeError(f"Missing leads {failed}")
+    if init.hour==12:
+        try:
+            monitor(bucket,now)
+        except Exception as exc:
+            print("Monitoring unavailable",type(exc).__name__)
+    done.upload_from_string(json.dumps(sorted(days)),if_generation_match=0)
 
 
 if __name__=="__main__":
