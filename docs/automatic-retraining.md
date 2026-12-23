@@ -1,0 +1,63 @@
+# Santa Barbara XC model updates
+
+Goal: learn from new flight days while keeping the current forecast available if training fails or evidence is weak. This is a proposed rollout. No scheduled retraining or production changes are part of this plan.
+
+## Start four independent branches
+
+Branch from work/sb-baseline. Use one branch per task, named work/retrain-r1 through work/retrain-r6. Claim a task by opening a draft PR with its ID. Each owner adds tests named tests/test_retrain_rN.py and reports fixtures used, test results and unresolved assumptions. Only R5 edits shared entry points. Use synthetic data in Git and keep real forecasts, flight records and artifacts private.
+
+| ID | Owner and scope | Start | Handoff |
+|---|---|---|---|
+| R1 | Archive and labels • wn3pg/training_data.py | Now | Versioned dataset manifest and joined records |
+| R2 | Model building • wn3pg/retrain.py | Now with fixture | Reproducible candidate and prediction adapter |
+| R3 | Evaluation • wn3pg/promotion.py | Now with fixture | Paired scorecard and machine-readable decision |
+| R4 | Model storage • wn3pg/registry.py | Now with fake bucket | Versioned loader, promotion and rollback |
+| R5 | Integration • daily.py, operations.py, new monthly job and scripts | After R1–R4 | Dry run, scheduler and monitoring |
+| R6 | Release verification • tests and docs/retraining-runbook.md | Write scenarios now, execute after R5 | Evidence and activation checklist |
+
+## Shared contract v1
+
+Use UTC timestamps with offsets and Pacific target dates. Each owner can build local fixtures from these fields. Reject unknown schema versions. Agree on changes in the affected PRs before merging.
+
+- R1 emits a manifest with schema version, as-of timestamp, Ridgecast data commit, feature version, source hashes, label cutoff, counts and exclusions. Record identity is (site, init, target, offset). Carry issued_utc, cutoff, weather inputs, direct or blended method, model and extension digests, and original public prediction. Join one outcome per target date with status, flight_count, xc60, triangle100, free100, top_km, top_route and launch times. Unknown values are null.
+- R2 emits an immutable bundle with manifest hash, code revision, training dates, feature transforms, supported cycles and leads, model hashes and predictions in the existing public format. R3 consumes predictions paired by record identity and outcome, plus both bundle IDs.
+- R3 returns candidate ID, incumbent ID, policy version, evaluation dates, metrics, sample sizes, exclusions, decision (hold or promote) and reasons. R4 accepts only a matching promote decision for the current incumbent. R5 logs each run ID, inputs, decision and active version.
+- Common test cases include a 100 km triangle, one-way 100 km, a short flight, a confirmed empty day, missing coverage, a late upload, duplicate cycles for one day and a forecast issued after cutoff. Include a blended day 2 and a year boundary.
+
+## Acceptance criteria
+
+### R1 • Capture and join
+
+- Audit deployed scheduler, private archive, latest successful monitor and actual cycle coverage. Distinguish evidence from repository configuration. Reuse daily.forecast and operations.labels behavior, pin Ridgecast reads to one revision, and remove fixed training years from the new path.
+- Use original pre-11 AM forecasts. Never substitute later observations or count a carried-forward display as a new issuance. Audit whether archived vectors can be rebuilt under new transforms. Preserve required pre-transform inputs going forward and flag incompatible rows.
+- Reconcile uploads daily starting two Pacific calendar days later. Recheck the trailing 35 days and reconcile older revisions monthly. Distinguish unavailable coverage from zero recorded flights. Preserve combined triangles including identifiable out-and-returns and flag ambiguous routeType values.
+- Pass when reruns produce identical records, corrected flights supersede old labels without double counting, and missing or late forecasts cannot enter training.
+
+### R2 • Build candidate
+
+- Reuse existing outcome-specific models and low-air features. Keep 700 hPa winds excluded. Start with adding eligible days to the nearest-neighbor libraries. Keep architecture changes separate. Fit transforms on training dates only.
+- Preserve the historical base, inventory recoverable training inputs and verify the frozen model can be replayed before extending it. Do not concatenate vectors normalized under different transforms. Keep direct offsets 0–7 and existing blend fallbacks where necessary. Avoid overweighting repeated cycles from one target day.
+- Pass when the same inputs reproduce predictions, unsupported combinations fall back explicitly, and the public payload is compatible with Ridgecast. Include a case where adding a new neighbor changes a future prediction.
+
+### R3 • Decide whether performance improved
+
+- Use rolling chronological development folds. Group all cycles and leads for a target date together. For release decisions compare frozen candidate and incumbent on identical, previously unseen future dates after both were frozen. Never tune on that release window. Accumulate evidence across months if needed.
+- Report 100+ km recall and precision at the site's Excellent threshold (80th percentile), missed triangles, false alerts, one-way results, XC60 ranking, route accuracy and earliest launch error against the corresponding early takeoff statistic. Separate all covered days from flight days. Report unique dates, positive counts and results by lead, cycle and direct versus blended predictions. Keep the 90th-percentile diagnostic separate.
+- Proposed primary test is improved 100+ km recall at Excellent with no precision loss. Estimate paired uncertainty by resampling target dates together. Pre-register minimum event counts, confidence bounds, secondary regression limits and review cadence using development folds before shadow scoring. Until these are defined, default to hold. Hold on ties, sparse evidence, regressions, leakage or coverage gaps. Test each rejection and a clear win.
+
+### R4 • Publish safely
+
+- Store private, immutable bundles and a small active pointer containing current and previous versions. Bootstrap from the verified sb-xc-v2.npz plus the actual optional lead extension. Validate hashes, schema, dimensions and smoke predictions before switching.
+- Use generation checks to reject concurrent or stale promotions. Pin one bundle per forecast cycle. Keep the verified fallback available if loading fails. Test corruption, missing files, interrupted writes, duplicate runs, stale decisions and rollback without retraining.
+
+### R5 • Wire jobs and reports
+
+- Keep forecasting independent of training. Extend the daily monitor to surface missing reports and ingestion gaps. Schedule a separate monthly Cloud Run job using cached data, bounded retries, a runtime limit and a dry-run default. Allow off-season reconciliation without treating June–September as negative examples.
+- Continue serving the incumbent while the candidate scores in shadow. Keep one frozen candidate through its evaluation window. Queue later data for the next build. Promote only the exact evaluated bundle when R3 passes and activation is enabled. Record predictions and hashes before publication.
+- Pass when replaying a month creates no duplicate releases, the public feed survives a training failure, and private reports show coverage, cost inputs, version and decision.
+
+### R6 • Verify and activate
+
+- Run python -m unittest discover -s tests and a private end-to-end replay. Include missing labels, delayed uploads, zero positives, a rejected candidate, a simulated passing candidate and rollback. Verify no shadow predictions reach the public feed.
+- Verify deployed schedules and permissions, projected resource use, successful archive writes, matched outcomes and forecast freshness. Document commands to inspect status, disable promotion and restore the previous version.
+- Start with monitoring and shadow scoring only. Enable automatic promotion after the policy is fixed and a staging rollback succeeds. A monthly build does not imply a monthly release. If evidence stays weak, keep serving the incumbent.
