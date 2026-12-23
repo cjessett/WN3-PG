@@ -126,3 +126,14 @@ class ProgressTests(unittest.TestCase):
                 raise ValueError("unavailable")
         self.assertIn("Starting sample", out.getvalue())
         self.assertNotIn("Finished sample", out.getvalue())
+
+
+class MemberCredentialsTests(unittest.TestCase):
+    def test_members_use_cloud_reader(self):
+        from wn3pg.history import _refresh
+        with patch.dict("os.environ", CLOUD_RUN_JOB="wn3pg-members"), patch(
+            "wn3pg.history.cloud_cache.refresh_source"
+        ) as reader, patch("subprocess.check_output") as shell:
+            self.assertIs(_refresh(), reader.return_value)
+            reader.assert_called_once_with()
+            shell.assert_not_called()
