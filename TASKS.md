@@ -4,7 +4,7 @@
 
 [Parallel implementation plan](docs/automatic-retraining.md) • Start R1–R4 independently. R5 integrates the pipeline. R6 verifies shadow runs and rollback before enabling promotion.
 
-[Record potential within Excellent](docs/automatic-retraining.md#record-potential-within-excellent) • [P1 archive benchmarks](docs/record-labels.md) implemented. [P2 exploratory replay](docs/record-features.md) complete. P3 benchmark is next. P4 follows validation.
+[Record potential within Excellent](docs/automatic-retraining.md#record-potential-within-excellent) • [P1 archive benchmarks](docs/record-labels.md) implemented. [P2 exploratory replay](docs/record-features.md) complete. [P3 first benchmark](docs/record-replay.md) complete. Hold P4 pending improvement on unseen dates.
 
 
 See [lower-air selection, error audit and daily scoring](docs/daily-selection.md). Historical checks complete. Cloud activation and first live score verification pending.
