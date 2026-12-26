@@ -38,7 +38,8 @@ class LabelsTest(unittest.TestCase):
         })
         self.assertEqual(rows, [{
             "date": "2026-01-04", "flight_count": 0, "has_flight": 0, "xc60": 0,
-            "triangle100": 0, "free100": 0, "top_km": None, "top_route": None,
+            "triangle_km": None, "free_km": None,
+            "triangle100": 0, "free100": 0, "triangle120": 0, "free120": 0, "top_km": None, "top_route": None,
             "top_triangle": None, "launch_minutes": [], "launch_p10_min": None, "launch_p50_min": None,
         }])
 

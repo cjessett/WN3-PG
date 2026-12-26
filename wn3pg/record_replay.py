@@ -79,7 +79,7 @@ def predict(group, lead, daily, archives):
                 continue
             scores = {k: estimate(x[:n], model[lead], x[i]) for k, x in xs.items()}
             ranks = outlook(model, lead, {k: x[i] for k, x in xs.items()}, scores)
-            row = dict(day=d, rank=max(ranks[k] for k in xs), km=daily[d])
+            row = dict(day=d, public=ranks, rank=max(ranks[k] for k in xs), km=daily[d])
             for route, (x, seen, y) in libraries.items():
                 row[route] = estimate(x[seen], y, x[i])
             out.append(row)

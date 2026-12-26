@@ -172,7 +172,11 @@ def monitor(bucket,now):
     with ThreadPoolExecutor(8) as pool:
         rows=list(pool.map(lambda b:json.loads(b.download_as_bytes()),blobs))
     mature=[r for r in rows if str(first)<=r["target"]<=str(today-timedelta(days=2))]
-    report=dict(as_of=str(today),issued=len(mature),missing_labels=sum(
+    from .record_shadow import assess as shadow_assess, VERSION
+    report=dict(record_version=VERSION, record_status="private_only",
+                record_missing=sum(r.get("record_shadow",{}).get("version")!=VERSION for r in mature),
+                record_shadow=shadow_assess(mature,outcomes),
+                as_of=str(today),issued=len(mature),missing_labels=sum(
         r["target"] not in outcomes for r in mature),by_cycle=assess(mature,outcomes))
     bucket.blob(f"wn3pg/monitor/{today}.json").upload_from_string(json.dumps(report))
     print("Verification",report)

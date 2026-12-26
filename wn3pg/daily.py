@@ -126,6 +126,11 @@ def forecast(model,surface,air,day,o,now,cycle=12):
         row.update(evaluate(o))
     else:
         row["components"] = {k:evaluate(k) for k in libraries}
+    try:
+        from .record_shadow import profile
+        row["lift_probe"] = profile(ground,native,low,leads)
+    except Exception as exc:
+        print("Private lift probe unavailable",type(exc).__name__)
     return row
 
 
@@ -219,6 +224,9 @@ def main():
             if row["downwind"] and (p["free100"]>p["triangle100"] or
                     (p["free100"]==p["triangle100"] and p["route"]=="free")):
                 p["downwind"]=row["downwind"]
+            if "lift_probe" in row:
+                from .record_shadow import screen
+                row["record_shadow"] = screen(p,row.pop("lift_probe"))
             row["issued_utc"] = issued.isoformat()
             blob.upload_from_string(json.dumps(row,allow_nan=False),if_generation_match=0)
             days[str(day)] = row["public"]
