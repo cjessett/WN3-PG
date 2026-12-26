@@ -6,7 +6,7 @@
 
 [Wind upgrade replay](docs/wind-upgrade.md) completed. Production held due to five-day regression.
 
-[Parallel implementation plan](docs/automatic-retraining.md) • Start R1–R4 independently. R5 integrates the pipeline. R6 verifies shadow runs and rollback before enabling promotion.
+[Parallel implementation plan](docs/automatic-retraining.md) • [Monthly private comparison](docs/retraining-runbook.md) implemented and locally tested. Cloud activation and prospective release evidence pending.
 
 [Record potential within Excellent](docs/automatic-retraining.md#record-potential-within-excellent) • [P1 archive benchmarks](docs/record-labels.md) implemented. [P2 exploratory replay](docs/record-features.md) complete. [P3 first benchmark](docs/record-replay.md) complete. [P4 private screen](docs/record-shadow.md) implemented. Cloud activation and prospective validation pending. Public badge held.
 

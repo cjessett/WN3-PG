@@ -192,6 +192,12 @@ def main():
         raise ValueError("Wrong model version")
     model=dict(np.load(io.BytesIO(raw),allow_pickle=False))
     version=load_candidates(bucket,model)
+    challenger = None
+    try:
+        from . import retrain
+        challenger = retrain.shadow(bucket,init,DIGEST,version)
+    except Exception as exc:
+        print("Private challenger unavailable",type(exc).__name__)
     failed=[]
     days={}
     for o in range(8):
@@ -227,6 +233,15 @@ def main():
             if "lift_probe" in row:
                 from .record_shadow import screen
                 row["record_shadow"] = screen(p,row.pop("lift_probe"))
+            if challenger:
+                try:
+                    key, candidate = challenger
+                    forecast_shadow = retrain.predict(candidate,row)
+                    stamp = datetime.now(UTC)
+                    if stamp < datetime.fromisoformat(row["cutoff"]):
+                        row["challenger"] = dict(id=key, issued=stamp.isoformat(), forecast=forecast_shadow)
+                except Exception as exc:
+                    print("Private comparison unavailable",type(exc).__name__)
             row["issued_utc"] = issued.isoformat()
             blob.upload_from_string(json.dumps(row,allow_nan=False),if_generation_match=0)
             days[str(day)] = row["public"]

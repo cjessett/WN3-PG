@@ -15,11 +15,11 @@ EXTRA="wn3pg/training/lead246-v1.npz"
 ROOT="wn3pg/daily/v2"
 
 
-def labels(years):
+def labels(years, revision="data"):
     import requests
     with TemporaryDirectory() as folder:
         for name in ["flights.json"]+[f"history-{y}.json" for y in sorted(years)]:
-            r=requests.get("https://raw.githubusercontent.com/cjessett/ridgecast/data/"+name,timeout=30)
+            r=requests.get(f"https://raw.githubusercontent.com/cjessett/ridgecast/{revision}/"+name,timeout=30)
             if r.status_code==404 and name!="flights.json":
                 continue
             r.raise_for_status()

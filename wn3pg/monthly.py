@@ -1,0 +1,54 @@
+"""Monthly training without serving permissions in the application."""
+from datetime import UTC, datetime
+import json
+import os
+import re
+from concurrent.futures import ThreadPoolExecutor
+from . import cloud_cache, operations, retrain, promotion, registry
+from .daily import DIGEST, PREFIX
+
+
+def run(bucket, now, revision, code):
+    run_id = now.strftime("%Y-%m")
+    report = bucket.blob(f"{retrain.ROOT}/runs/{run_id}.json")
+    if report.exists():
+        return json.loads(report.download_as_bytes())
+    if not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError("Unpinned labels")
+    raw = bucket.blob(PREFIX+"/sb-xc-v2.npz").download_as_bytes()
+    base = retrain.unpack(raw,DIGEST)
+    extension = operations.load_candidates(bucket,base)
+    paths = sorted(b.name for b in bucket.list_blobs(prefix=PREFIX+"/")
+                   if re.fullmatch(PREFIX+r"/\d{4}-\d{2}-\d{2}/d[0-7]\.json",b.name))
+    with ThreadPoolExecutor(6) as pool:
+        rows = list(pool.map(lambda k:json.loads(bucket.blob(k).download_as_bytes()),paths))
+    years = sorted({int(r["target"][:4]) for r in rows})
+    outcomes = operations.labels(years,revision)
+    raw, info = retrain.build(base,rows,outcomes,now,DIGEST,extension)
+    info.update(schema=1,model=DIGEST,extension=extension,revision=revision,code=code,
+                asof=now.isoformat(),decision="hold",run=run_id,objects=len(paths))
+    pointer = bucket.blob(retrain.ROOT+"/shadow.json")
+    if pointer.exists():
+        meta = json.loads(pointer.download_as_bytes())
+        mature = [r for r in rows if retrain.eligible(r,now,DIGEST,extension) not in
+                  ("pending","outside_extension","cycle")]
+        info["comparison"] = promotion.report(mature,outcomes,meta)
+    if raw:
+        candidate = retrain.digest(raw)
+        info.update(candidate=candidate,bytes=len(raw))
+        retrain.save_once(bucket,f"{retrain.ROOT}/models/{candidate}.npz",raw)
+        if not pointer.exists() and os.getenv("STAGE_PRIVATE")=="1":
+            registry.switch(bucket,0,info)
+    retrain.save_once(bucket,report.name,retrain.encode(info))
+    return info
+
+
+if __name__ == "__main__":
+    import requests
+    if os.getenv("CLOUD_RUN_JOB")!="wn3pg-monthly":
+        raise RuntimeError("Run only in the private monthly job")
+    response = requests.get("https://api.github.com/repos/cjessett/ridgecast/commits/data",
+                            timeout=30)
+    response.raise_for_status()
+    info = run(cloud_cache.bucket(),datetime.now(UTC),response.json()["sha"],os.environ["CODE_REV"])
+    print("Monthly",info["run"],info["count"],info["decision"],info["excluded"])

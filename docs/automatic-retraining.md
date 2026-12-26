@@ -1,6 +1,6 @@
 # Santa Barbara XC model updates
 
-Goal: learn from new flight days while keeping the current forecast available if training fails or evidence is weak. This is a proposed rollout. No scheduled retraining or production changes are part of this plan.
+Goal: learn from new flight days while keeping the current forecast available if training fails or evidence is weak. See the [private monthly workflow](retraining-runbook.md) for implemented scope and remaining release checks.
 
 ## Start four independent branches
 
@@ -42,7 +42,7 @@ Use UTC timestamps with offsets and Pacific target dates. Each owner can build l
 ### R3 • Decide whether performance improved
 
 - Use rolling chronological development folds. Group all cycles and leads for a target date together. For release decisions compare frozen candidate and incumbent on identical, previously unseen future dates after both were frozen. Never tune on that release window. Accumulate evidence across months if needed.
-- Report 100+ km recall and precision at the site's Excellent threshold (80th percentile), missed triangles, false alerts, one-way results, XC60 ranking, route accuracy and earliest launch error against the corresponding early takeoff statistic. Separate all covered days from flight days. Report unique dates, positive counts and results by lead, cycle and direct versus blended predictions. Keep the 90th-percentile diagnostic separate.
+- Report 100+ km recall and precision at the site's Excellent threshold (90th percentile), missed triangles, false alerts, one-way results, XC60 ranking, route accuracy and earliest launch error against the corresponding early takeoff statistic. Separate all covered days from flight days. Report unique dates, positive counts and results by lead, cycle and direct versus blended predictions. Report the 95th-percentile diagnostic separately.
 - Proposed primary test is improved 100+ km recall at Excellent with no precision loss. Estimate paired uncertainty by resampling target dates together. Pre-register minimum event counts, confidence bounds, secondary regression limits and review cadence using development folds before shadow scoring. Until these are defined, default to hold. Hold on ties, sparse evidence, regressions, leakage or coverage gaps. Test each rejection and a clear win.
 
 ### R4 • Publish safely
