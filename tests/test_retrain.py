@@ -167,3 +167,36 @@ class TestTrain(TestCase):
             with self.assertRaisesRegex(ValueError,"Unpinned"):
                 monthly.run(bucket,start+timedelta(days=14),resolve,"code")
             resolve.assert_called_once()
+
+    def test_git_snapshot_retries_and_pins(self):
+        import subprocess
+        from pathlib import Path
+        attempts=[]
+        def clone(command,**kwargs):
+            attempts.append(command)
+            if len(attempts)==1:
+                raise subprocess.CalledProcessError(128,command)
+            folder=Path(command[-1])
+            folder.mkdir()
+            (folder/"flights.json").write_text(json.dumps({"days":{
+                day:{"checked":1800000000000,"flights":[]} for day in ("2027-01-01","2027-01-02")}}))
+        with patch.object(monthly.subprocess,"run",side_effect=clone), patch.object(
+                monthly.subprocess,"check_output",return_value="b"*40+"\n"), patch.object(
+                monthly.time,"sleep") as sleep:
+            sha, days=monthly.flight_snapshot()
+        self.assertEqual(sha,"b"*40)
+        self.assertIn("2027-01-01",days)
+        self.assertIn("data",attempts[1])
+        self.assertFalse(Path(attempts[1][-1]).exists())
+        sleep.assert_called_once_with(15)
+
+    def test_snapshot_failure_stops_before_training(self):
+        import subprocess
+        bucket=Bucket()
+        with patch.object(monthly.subprocess,"run",side_effect=subprocess.TimeoutExpired("git",90)) as clone, \
+                patch.object(monthly.time,"sleep"), patch.object(retrain,"build") as build:
+            with self.assertRaises(subprocess.TimeoutExpired):
+                monthly.run(bucket,self.now,None,"code")
+            self.assertEqual(clone.call_count,3)
+            build.assert_not_called()
+            self.assertFalse(any(blob.exists() for blob in bucket.files.values()))

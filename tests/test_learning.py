@@ -112,10 +112,11 @@ class AutoTests(unittest.TestCase):
         retrain.save_once(self.bucket,monthly.PREFIX+"/sb-xc-v2.npz",stream.getvalue())
         retrain.save_once(self.bucket,monthly.PREFIX+"/2027-01-01/d0.json",
                           retrain.encode(dict(f.row,model=sha)))
-        with patch.object(monthly,"DIGEST",sha),patch.object(monthly.operations,"labels",
-                return_value=f.labels),patch.dict(os.environ,AUTO_LEARN="1"):
-            info=monthly.run(self.bucket,f.now,"a"*40,"code")
-            self.assertEqual(info,monthly.run(self.bucket,f.now,"a"*40,"code"))
+        with patch.object(monthly,"DIGEST",sha),patch.object(monthly,"flight_snapshot",
+                return_value=("a"*40,f.labels)) as fetch,patch.dict(os.environ,AUTO_LEARN="1"):
+            info=monthly.run(self.bucket,f.now,None,"code")
+            self.assertEqual(info,monthly.run(self.bucket,f.now,None,"code"))
+            fetch.assert_called_once_with()
         init=datetime(2090,1,1,12,tzinfo=UTC)
         slots=learning.pin(self.bucket,init,sha,None)
         row=dict(f.row,model=sha,init=init.isoformat(),cutoff=(init+timedelta(hours=7)).isoformat())

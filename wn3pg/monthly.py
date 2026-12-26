@@ -1,12 +1,45 @@
 """Biweekly training and optional promotion of verified 12Z challengers."""
 from datetime import UTC, date, datetime, timedelta
-from .labels import PACIFIC
+from .labels import PACIFIC, iter_days
 import json
 import os
 import re
+import subprocess
+import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from concurrent.futures import ThreadPoolExecutor
 from . import cloud_cache, operations, retrain, promotion, registry
 from .daily import DIGEST, PREFIX
+
+
+DATA_REPO = "https://github.com/cjessett/ridgecast.git"
+
+
+def flight_snapshot():
+    """Fetch one public Git snapshot. No GitHub REST quota or separate raw reads."""
+    for attempt in range(3):
+        with TemporaryDirectory() as tmp:
+            repo = Path(tmp)/"ridgecast"
+            try:
+                subprocess.run(["git","clone","--quiet","--depth=1","--single-branch",
+                                "--branch","data","--no-tags",DATA_REPO,str(repo)],
+                               env={**os.environ,"GIT_TERMINAL_PROMPT":"0"},
+                               timeout=90,check=True)
+            except (subprocess.CalledProcessError,subprocess.TimeoutExpired):
+                if attempt==2:
+                    raise
+                time.sleep(15*(attempt+1))
+                continue
+            revision = subprocess.check_output(["git","-C",str(repo),"rev-parse","HEAD"],
+                                               text=True,timeout=10).strip()
+            if not (repo/"flights.json").is_file() or any(p.is_symlink() for p in repo.glob("*.json")):
+                raise ValueError("Invalid Ridgecast snapshot")
+            outcomes = {row["date"]:row for row in iter_days(repo)}
+            if not outcomes:
+                raise ValueError("No covered flight dates")
+            print("Ridgecast snapshot",revision,len(outcomes),"covered dates")
+            return revision,outcomes
 
 
 def period_id(now):
@@ -26,7 +59,10 @@ def run(bucket, now, revision, code):
     report = bucket.blob(f"{root}/runs/{run_id}.json")
     if report.exists():
         return json.loads(report.download_as_bytes())
-    if callable(revision):
+    outcomes = None
+    if revision is None:
+        revision,outcomes = flight_snapshot()
+    elif callable(revision):
         revision = revision()
     if not re.fullmatch("[0-9a-f]{40}", revision):
         raise ValueError("Unpinned labels")
@@ -38,7 +74,8 @@ def run(bucket, now, revision, code):
     with ThreadPoolExecutor(6) as pool:
         rows = list(pool.map(lambda k:json.loads(bucket.blob(k).download_as_bytes()),paths))
     years = sorted({int(r["target"][:4]) for r in rows})
-    outcomes = operations.labels(years,revision)
+    if outcomes is None:
+        outcomes = operations.labels(years,revision)
     raw, info = retrain.build(base,rows,outcomes,now,DIGEST,extension)
     info.update(schema=1,model=DIGEST,extension=extension,revision=revision,code=code,
                 asof=now.isoformat(),decision="hold",run=run_id,objects=len(paths))
@@ -63,13 +100,7 @@ def run(bucket, now, revision, code):
 
 
 if __name__ == "__main__":
-    import requests
     if os.getenv("CLOUD_RUN_JOB")!="wn3pg-monthly":
         raise RuntimeError("Run only in the private monthly job")
-    def resolve_revision():
-        response = requests.get("https://api.github.com/repos/cjessett/ridgecast/commits/data",
-                            timeout=30)
-        response.raise_for_status()
-        return response.json()["sha"]
-    info = run(cloud_cache.bucket(),datetime.now(UTC),resolve_revision,os.environ["CODE_REV"])
+    info = run(cloud_cache.bucket(),datetime.now(UTC),None,os.environ["CODE_REV"])
     print("Biweekly",info["run"],info["count"],info["decision"],info["excluded"])
