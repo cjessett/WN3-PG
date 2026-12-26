@@ -2,6 +2,8 @@
 
 ## Automatic XC model updates
 
+[Outcome experiments](docs/outcome-replay.md) completed. No release candidate passed.
+
 [Wind upgrade replay](docs/wind-upgrade.md) completed. Production held due to five-day regression.
 
 [Parallel implementation plan](docs/automatic-retraining.md) • Start R1–R4 independently. R5 integrates the pipeline. R6 verifies shadow runs and rollback before enabling promotion.
