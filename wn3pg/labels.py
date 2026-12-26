@@ -64,7 +64,7 @@ def _parse(row, day):
     return key, flight
 
 
-def _snapshots(directory):
+def _snapshots(directory, *, include_final=False):
     paths = sorted(directory.glob("history-*.json"))
     recent = directory / "flights.json"
     if recent.is_file():
@@ -80,9 +80,10 @@ def _snapshots(directory):
                 continue
             if not isinstance(bucket.get("flights"), list):
                 raise ValueError(f"Invalid flights list in {path.name} on {key}")
-            yield date.fromisoformat(key), checked, bucket["flights"], (
-                bucket.get("version") == 2 and bucket.get("claimFinalized") is True
-            )
+            snapshot = (date.fromisoformat(key), checked, bucket["flights"])
+            if include_final:
+                snapshot += (bucket.get("version") == 2 and bucket.get("claimFinalized") is True,)
+            yield snapshot
 
 
 def _quantile(values, q):
@@ -137,7 +138,7 @@ def iter_days(directory):
     checked = {}
     records = {}
     latest = {}
-    for day, stamp, rows, finalized in _snapshots(Path(directory)):
+    for day, stamp, rows, finalized in _snapshots(Path(directory), include_final=True):
         if day not in latest or stamp >= latest[day][0]:
             latest[day] = (stamp, rows, finalized)
         checked[day] = max(checked.get(day, 0), stamp)
