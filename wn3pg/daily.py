@@ -193,9 +193,14 @@ def main():
     model=dict(np.load(io.BytesIO(raw),allow_pickle=False))
     version=load_candidates(bucket,model)
     challenger = None
+    slots, cache = {}, {}
     try:
         from . import retrain
-        challenger = retrain.shadow(bucket,init,DIGEST,version)
+        if os.getenv("AUTO_LEARN")=="1":
+            from . import learning
+            slots = learning.pin(bucket,init,DIGEST,version)
+        else:
+            challenger = retrain.shadow(bucket,init,DIGEST,version)
     except Exception as exc:
         print("Private challenger unavailable",type(exc).__name__)
     failed=[]
@@ -226,6 +231,11 @@ def main():
             if issued>=datetime.fromisoformat(row["cutoff"]):
                 raise ValueError("Late score")
             row["public"] = public_row(model,row)
+            if slots:
+                learning.apply(bucket,cache,slots,row)
+                issued = datetime.now(UTC)
+                if issued>=datetime.fromisoformat(row["cutoff"]):
+                    raise ValueError("Late score")
             p=row["public"]
             if row["downwind"] and (p["free100"]>p["triangle100"] or
                     (p["free100"]==p["triangle100"] and p["route"]=="free")):

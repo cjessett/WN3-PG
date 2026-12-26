@@ -1,39 +1,38 @@
-# Private monthly training and evaluation
+# R1–R6 automatic learning
 
-The public forecast still loads its frozen model and existing optional extension. No public promotion path is enabled. The candidate is private and can fail independently. The scheduler has not been verified in the live project.
-
-## Activation
-
-Run in the existing authenticated Cloud Shell checkout if private tracking is desired. The commands build a new image, update the existing daily job and its scheduler, and create a separate monthly job and scheduler. They can incur charges. They do not deploy a new public model.
+## Activate in the existing authenticated Cloud Shell checkout
 
 ```bash
 cd ~/wn3pg-history
 git pull --ff-only origin work/sb-baseline
-bash scripts/update-cycles.sh
-bash scripts/start-monthly.sh
+bash scripts/start-learning.sh
 ```
 
-The monthly job runs immediately and at 04:17 Pacific on the third day of each month. It has a 30-minute limit, zero Cloud Run task retries and no mounted publishing secret. It uses the project's existing worker identity. Inspect IAM before enabling it. It reads archived forecasts from private storage and pins Ridgecast labels to a Git commit. There is no raw WeatherNext extraction in training. The daily job reads the private pointer once per new 12Z cycle. No second public endpoint is used.
+This opt-in script deploys the two jobs with AUTO_LEARN=1. It updates the existing forecast schedule, creates or updates the monthly schedule, runs both jobs and checks configuration and private learning state. It uses the existing private model and worker identity. There is no Cloudflare change or historical weather extraction. Builds, jobs, storage reads and writes can incur charges. A previously published cycle stays immutable. New comparisons begin on a later unpublished 12Z forecast.
 
-## Data and controls
+## Pipeline
 
-- R1. Read direct 12Z forecasts from December 22, 2026 onward, with two Pacific calendar days for uploads. The base library stays frozen. The original direct vectors must replay the archived incumbent ranks, launch and route with identical model and extension versions. Never train on late scores, blended libraries, later analyses, season gaps or absent labels. A covered day without uploads is a zero for recorded activity. Re-read all eligible labels monthly so corrections flow into future builds.
-- R2. Append one vector per target and lead using unchanged fitted transformations. Preserve the 15-neighbor model, update launch and type arrays and recompute the percentile reference distributions. No 700 hPa wind. Blended leads use their original fallback for comparison. An extension change requires a fresh challenger.
-- R3. Compare only matching predictions issued before the cutoff on cycles after the challenger froze. Separate lead, direct or blend, all covered and flight days. Measure route-specific 100 km detection at 90, false alerts, misses, XC60 average precision, route accuracy and early launch error. Estimate paired recall differences by resampling positive dates. The preliminary diagnostic requires ten positive dates per route/group, positive lower 95% bounds, and no regression in precision, route accuracy, XC60 ranking or launch coverage and error. It cannot approve deployment. Check expected versus recorded cycles independently because missing entire cycles cannot be detected from the paired rows alone.
-- R4. Immutable checksummed bundles, generation-checked private pointer and rollback. A missing, corrupt or incompatible challenger leaves production unchanged. The pointer is distinct from the frozen production model. No public pointer is changed.
-- R5. Training stores one report per UTC month and queues later artifacts without replacing the frozen challenger. The first eligible nonempty monthly run stages one private candidate when STAGE_PRIVATE=1. Repeated successful runs in a month reuse the report. The monthly comparison uses prior archived candidate predictions. Inspect count, excluded, revision, candidate and comparison fields. Zero newly eligible rows means no candidate.
-- R6. Local tests cover duplicate runs, late and missing outcomes, checksum failure, changing neighbor libraries, stale writes, simulated gain and private rollback. The locally rebuilt library was checked for shape and scoring only. Its checksum differs from the production artifact. Live permissions, cycle coverage, scheduler execution, cloud costs, artifact parity and future performance require project access. Deployment of a public challenger remains blocked pending verified gains. Do not equate the absence of diagnostic blockers with authorization to switch.
+1. R1 reads the 12Z archive, checks original forecasts against the frozen baseline, pins a Ridgecast data commit, and reconciles new and corrected flight outcomes. Only direct pre-11 AM Pacific issuances from December 22, 2026 onward with two calendar days for uploads can extend training. Missing labels are excluded. A checked day with no recorded flights is a recorded-activity zero. Reuse the original fitted transforms.
+2. R2 appends one eligible example per date and lead to a fresh copy of the original bundle each month. Keep the 15-neighbor approach, independent route vectors and launch and route labels. Refitting from the original avoids adding the same day twice. Blended offsets still use their neighboring libraries when a dedicated one is unavailable.
+3. R3 freezes challengers independently per lead. Compare only subsequent predictions issued by both versions before cutoff. Wait seven calendar days for evaluation labels. Check each expected in-season target, including the October opening dates whose initializations fall in September. A missing paired day blocks the release and starts a fresh challenge. Sparse but complete samples accumulate across months.
+4. R4 switches only the exact evaluated checksum after replaying a prediction. Each lead can use a different model version. A generation-checked state write records the decision, current and previous versions and next challengers. Archive prior state. Pin versions on the first read for each cycle. A damaged active artifact falls back to the previous version, then to the original. A changed base, extension or policy resets incompatible comparisons. No automatic changes for 00Z, 06Z or 18Z.
+5. R5 runs at 04:17 Pacific on the third day of each month. Training has a 30-minute timeout and no publishing secret. The forecast job continues checking for new cycles every 30 minutes from October through May. New builds wait while a frozen comparison is collecting evidence. The private shadow and record screen never enter the public payload.
+6. R6 includes local tests for a clean win, tie, data gap, rare-flight regression, late issuance, corruption, stale writes, monthly replay and rollback. Live GCP access, cost and future performance remain to be verified.
 
-## Inspect or pause
+## Release criteria
+
+At Excellent (90th percentile), require at least ten recorded 100 km events for each route class per lead. For each class, the lower endpoint of the paired 95% bootstrap interval on the recall difference must be positive. Precision cannot decrease. Require at least one 120 km event per class and no loss in hits or precision at that distance. Require nondecreasing XC60 average precision, route accuracy and launch coverage and no increase in early launch error. The additional flight-day report is diagnostic. No forecast improvement is inferred from training data. These conservative checks may take several seasons, especially for triangles. The intervals are diagnostics under repeated monthly review, not a guarantee of future skill.
+
+## Inspect and roll back
 
 ```bash
 project=wn3-forecast-518402
-flags=(--project="$project" --region=us-east1)
-gcloud run jobs executions list --job=wn3pg-monthly "${flags[@]}" --limit=3
-gcloud scheduler jobs describe wn3pg-monthly --location=us-east1 --project="$project"
-root=gs://wn3-forecast-518402-ridgecast-wn3/wn3pg/retrain/v1
+root=gs://wn3-forecast-518402-ridgecast-wn3/wn3pg/retrain/v1/automatic
+gcloud run jobs executions list --job=wn3pg-monthly --region=us-east1 --project="$project" --limit=3
 gcloud storage cat "$root/runs/$(date -u +%Y-%m).json"
-gcloud storage objects describe "$root/shadow.json" --format='value(generation)'
+gcloud storage objects describe "$root/state.json" --format='value(generation)'
 ```
 
-Pause new training with `gcloud scheduler jobs pause wn3pg-monthly --location=us-east1 --project=wn3-forecast-518402`. A frozen comparison continues until the private pointer is removed or changed. From a configured Python environment with the Cloud Run image dependencies and authorized storage access, select a saved monthly bundle with `python -m wn3pg.registry --generation GENERATION --run YYYY-MM`. To roll back the private challenger, read the current generation again and omit --run. Rollback starts a fresh evaluation window. To stop the comparison, delete only the shadow.json pointer with a matching generation precondition after retaining its run ID. Never delete the base artifact or the daily forecast archive.
+The report identifies the newly trained candidate separately from each evaluated candidate in comparisons. Check blockers, missing dates, group metrics and promoted leads. No eligible rows means no new model. A rerun in the same UTC month returns the stored decision.
+
+Pause future evaluations with `gcloud scheduler jobs pause wn3pg-monthly --location=us-east1 --project=wn3-forecast-518402`. To revert one lead, use the current generation from above with the job's Python dependencies and authorized storage access. For example, `python -m wn3pg.learning --rollback 3 --generation GENERATION` reverts day 3 starting with the next unpinned cycle. It pauses further automatic releases. To return all leads to the original model, deploy both jobs with AUTO_LEARN=0 via `bash scripts/update-cycles.sh` and `bash scripts/start-monthly.sh`. This is the private-comparison-only mode. Do not delete archived forecasts or models.

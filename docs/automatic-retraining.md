@@ -1,6 +1,6 @@
 # Santa Barbara XC model updates
 
-Goal: learn from new flight days while keeping the current forecast available if training fails or evidence is weak. See the [private monthly workflow](retraining-runbook.md) for implemented scope and remaining release checks.
+Goal: learn from new flight days while keeping the current forecast available if training fails or evidence is weak. See the [automatic learning workflow](retraining-runbook.md) for implemented scope and remaining release checks.
 
 ## Start four independent branches
 

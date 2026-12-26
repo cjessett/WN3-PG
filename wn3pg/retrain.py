@@ -98,7 +98,7 @@ def build(base, rows, labels, asof, incumbent, extension):
         key = (r["offset"],r["target"])
         if key in chosen:
             raise ValueError("Duplicate issuance")
-        if any(value!=r["public"][k] for k,value in predict(base,r).items()):
+        if any(value!=r.get("base_public",r["public"])[k] for k,value in predict(base,r).items()):
             raise ValueError("Incumbent replay mismatch")
         chosen[key] = r
     model = dict(base)

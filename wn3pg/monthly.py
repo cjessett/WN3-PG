@@ -1,4 +1,4 @@
-"""Monthly training without serving permissions in the application."""
+"""Monthly training and optional promotion of verified 12Z challengers."""
 from datetime import UTC, datetime
 import json
 import os
@@ -10,7 +10,9 @@ from .daily import DIGEST, PREFIX
 
 def run(bucket, now, revision, code):
     run_id = now.strftime("%Y-%m")
-    report = bucket.blob(f"{retrain.ROOT}/runs/{run_id}.json")
+    automatic = os.getenv("AUTO_LEARN")=="1"
+    root = retrain.ROOT + ("/automatic" if automatic else "")
+    report = bucket.blob(f"{root}/runs/{run_id}.json")
     if report.exists():
         return json.loads(report.download_as_bytes())
     if not re.fullmatch("[0-9a-f]{40}", revision):
@@ -28,7 +30,7 @@ def run(bucket, now, revision, code):
     info.update(schema=1,model=DIGEST,extension=extension,revision=revision,code=code,
                 asof=now.isoformat(),decision="hold",run=run_id,objects=len(paths))
     pointer = bucket.blob(retrain.ROOT+"/shadow.json")
-    if pointer.exists():
+    if not automatic and pointer.exists():
         meta = json.loads(pointer.download_as_bytes())
         mature = [r for r in rows if retrain.eligible(r,now,DIGEST,extension) not in
                   ("pending","outside_extension","cycle")]
@@ -37,8 +39,12 @@ def run(bucket, now, revision, code):
         candidate = retrain.digest(raw)
         info.update(candidate=candidate,bytes=len(raw))
         retrain.save_once(bucket,f"{retrain.ROOT}/models/{candidate}.npz",raw)
-        if not pointer.exists() and os.getenv("STAGE_PRIVATE")=="1":
+        if not automatic and not pointer.exists() and os.getenv("STAGE_PRIVATE")=="1":
             registry.switch(bucket,0,info)
+    if automatic:
+        from . import learning
+        info = learning.advance(bucket,rows,outcomes,now,info,
+                                retrain.unpack(raw,candidate) if raw else {})
     retrain.save_once(bucket,report.name,retrain.encode(info))
     return info
 
