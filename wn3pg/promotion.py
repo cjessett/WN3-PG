@@ -82,6 +82,7 @@ def review(results, missing):
 def report(records, labels, meta):
     frozen = datetime.fromisoformat(meta["frozen"])
     groups, seen = {},set()
+    paired_dates = []
     missing = 0
     for r in records:
         init = datetime.fromisoformat(r["init"])
@@ -92,6 +93,7 @@ def report(records, labels, meta):
         if key in seen:
             raise ValueError("Duplicate target and lead")
         seen.add(key)
+        paired_dates.append(r["target"])
         if (pair.get("id")!=meta["candidate"] or r["model"]!=meta["model"]
                 or r.get("extension")!=meta["extension"] or r["target"] not in labels
                 or not all(init<=datetime.fromisoformat(t)<datetime.fromisoformat(r["cutoff"])
@@ -110,4 +112,4 @@ def report(records, labels, meta):
     reasons = review(results,missing)
     return dict(policy=POLICY,decision="hold",candidate=meta["candidate"],model=meta["model"],
                 blockers=reasons,
-                missing=missing,groups=results,reason="Private evaluation only")
+                latest_paired=max(paired_dates,default=None),missing=missing,groups=results,reason="Private evaluation only")

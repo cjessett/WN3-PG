@@ -129,6 +129,13 @@ def evaluate(rows, labels, now, lead, slot, base, extension):
                                     for d,y in sorted(final_labels.items())},
                   incumbent=slot.get("active",base),decision="hold" if blockers else "promote",
                   reason=", ".join(blockers) if blockers else "Paired gate passed")
+    # Reporting only. Never feed provisional labels to the release gate.
+    recent = [r for r in rows if r["offset"]==lead and r["target"]>str(last)
+              and r.get("served")==slot.get("active",base)
+              and retrain.eligible(r,now,base,extension) is None]
+    preview = promotion.report(recent,labels,meta)
+    result["preliminary"] = preview["groups"]
+    result["latest_preliminary"] = preview["latest_paired"]
     return result
 
 

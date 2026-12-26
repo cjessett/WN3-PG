@@ -116,6 +116,7 @@ def build(base, rows, labels, asof, incumbent, extension):
         outlook.enrich(model,{k:history+[(y,) for y in outcomes]})
     metadata = dict(count=len(chosen), excluded=dict(exclusions),
                     dates=sorted({d for _,d in chosen}),
+                    latest_training_flight=max((d for _,d in chosen if labels[d]["has_flight"]),default=None),
                     input_hash=digest(encode([(key,r["inputs"],labels[key[1]])
                                               for key,r in sorted(chosen.items())])))
     if not chosen:

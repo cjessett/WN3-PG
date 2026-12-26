@@ -70,6 +70,11 @@ class TestTrain(TestCase):
         self.labels.clear()
         self.assertIsNone(self.train([self.row])[0])
 
+    def test_training_flight_date(self):
+        self.assertEqual(self.train([self.row])[1]["latest_training_flight"],"2027-01-01")
+        self.label.update(has_flight=0,xc60=0,launch_minutes=[],triangle100=0,top_triangle=None)
+        self.assertIsNone(self.train([self.row])[1]["latest_training_flight"])
+
     def test_frozen(self):
         raw,meta=self.train([self.row])
         self.assertEqual(raw,self.train([self.row])[0])

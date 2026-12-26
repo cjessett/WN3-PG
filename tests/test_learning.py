@@ -35,6 +35,21 @@ class AutoTests(unittest.TestCase):
     def evaluate(self):
         return learning.evaluate(self.rows,self.labels,self.now,0,self.slot,"base",None)
 
+    def test_preliminary_refresh_is_separate(self):
+        self.now=self.first+timedelta(days=3)
+        c=self.evaluate()
+        self.assertEqual(c["latest_preliminary"],"2027-01-02")
+        self.assertFalse(c["groups"])
+        self.assertEqual(c["decision"],"hold")
+        self.labels["2027-01-01"]["triangle100"]=0
+        updated=self.evaluate()
+        self.assertNotEqual(updated["preliminary"],c["preliminary"])
+        self.assertEqual(updated["decision"],"hold")
+        self.now=self.first+timedelta(days=16)
+        c=self.evaluate()
+        self.assertEqual(c["latest_paired"],"2027-01-01")
+        self.assertEqual(next(iter(c["preliminary"].values()))["covered"]["base"]["days"],14)
+
     def test_gate(self):
         self.assertEqual(self.evaluate()["decision"],"promote")
         self.rows.pop()
