@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+.venv/
+data/
+out/
+*.igc
+*.IGC
+*.egg-info/

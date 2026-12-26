@@ -1,0 +1,879 @@
+{
+  "weather": "HRRR retrospective analysis",
+  "coverage": {
+    "weather_days": 4006,
+    "checked_days": 7386,
+    "uploads": 3023,
+    "matched_since_2019": 2910,
+    "complete_days": 2884,
+    "complete_uploads": 2897,
+    "recorded_days": 843,
+    "xc60_days": 190,
+    "triangle100_days": 27,
+    "tracks": 86,
+    "radius_km": 40.0,
+    "local_tracks": 86,
+    "farthest_included_km": 38.4,
+    "local_dates": 85,
+    "matched_track_dates": 85
+  },
+  "annual": {
+    "2024": {
+      "days_by_block": [
+        1092,
+        357,
+        355,
+        366
+      ],
+      "has_flight": {
+        "iterations": 78,
+        "reference": {
+          "events": 118,
+          "n": 366,
+          "brier": 0.23136774352771478,
+          "auc": 0.5,
+          "average_precision": 0.3224043715846995,
+          "macro_f1": 0.40390879478827363,
+          "confusion": [
+            [
+              248,
+              0
+            ],
+            [
+              118,
+              0
+            ]
+          ]
+        },
+        "raw": {
+          "events": 118,
+          "n": 366,
+          "brier": 0.15849093507931278,
+          "auc": 0.8150457900492072,
+          "average_precision": 0.7365698752946854,
+          "macro_f1": 0.7126811594202899,
+          "confusion": [
+            [
+              237,
+              11
+            ],
+            [
+              67,
+              51
+            ]
+          ]
+        },
+        "platt": {
+          "events": 118,
+          "n": 366,
+          "brier": 0.15361146736367898,
+          "auc": 0.8150457900492072,
+          "average_precision": 0.7365698752946854,
+          "macro_f1": 0.7175925925925926,
+          "confusion": [
+            [
+              230,
+              18
+            ],
+            [
+              62,
+              56
+            ]
+          ]
+        },
+        "calibration_events": 95
+      },
+      "xc60": {
+        "iterations": 51,
+        "reference": {
+          "events": 30,
+          "n": 366,
+          "brier": 0.07619016824565375,
+          "auc": 0.5,
+          "average_precision": 0.08196721311475409,
+          "macro_f1": 0.47863247863247865,
+          "confusion": [
+            [
+              336,
+              0
+            ],
+            [
+              30,
+              0
+            ]
+          ]
+        },
+        "raw": {
+          "events": 30,
+          "n": 366,
+          "brier": 0.06146332831367828,
+          "auc": 0.8773313492063491,
+          "average_precision": 0.43931085243305057,
+          "macro_f1": 0.5617816091954023,
+          "confusion": [
+            [
+              333,
+              3
+            ],
+            [
+              27,
+              3
+            ]
+          ]
+        },
+        "platt": {
+          "events": 30,
+          "n": 366,
+          "brier": 0.06127692710201557,
+          "auc": 0.8773313492063491,
+          "average_precision": 0.43931085243305057,
+          "macro_f1": 0.5617816091954023,
+          "confusion": [
+            [
+              333,
+              3
+            ],
+            [
+              27,
+              3
+            ]
+          ]
+        },
+        "calibration_events": 21
+      },
+      "triangle100": {
+        "iterations": 70,
+        "reference": {
+          "events": 2,
+          "n": 366,
+          "brier": 0.005442333592666868,
+          "auc": 0.5,
+          "average_precision": 0.00546448087431694,
+          "macro_f1": 0.4986301369863014,
+          "confusion": [
+            [
+              364,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        "raw": {
+          "events": 2,
+          "n": 366,
+          "brier": 0.005676011713979575,
+          "auc": 0.7458791208791209,
+          "average_precision": 0.01552868658131816,
+          "macro_f1": 0.4986301369863014,
+          "confusion": [
+            [
+              364,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        "platt": {
+          "events": 2,
+          "n": 366,
+          "brier": 0.005777709535506276,
+          "auc": 0.7458791208791209,
+          "average_precision": 0.01552868658131816,
+          "macro_f1": 0.4986301369863014,
+          "confusion": [
+            [
+              364,
+              0
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        },
+        "calibration_events": 3
+      },
+      "top_triangle": {
+        "iterations": 101,
+        "reference": {
+          "events": 26,
+          "n": 118,
+          "brier": 0.17222606955986466,
+          "auc": 0.5,
+          "average_precision": 0.22033898305084745,
+          "macro_f1": 0.4380952380952381,
+          "confusion": [
+            [
+              92,
+              0
+            ],
+            [
+              26,
+              0
+            ]
+          ]
+        },
+        "raw": {
+          "events": 26,
+          "n": 118,
+          "brier": 0.173275650268908,
+          "auc": 0.6709866220735786,
+          "average_precision": 0.41568720464789455,
+          "macro_f1": 0.5744037230948226,
+          "confusion": [
+            [
+              80,
+              12
+            ],
+            [
+              19,
+              7
+            ]
+          ]
+        }
+      },
+      "top_km": {
+        "n": 118,
+        "days": 118,
+        "crossings": 1,
+        "p50": {
+          "iterations": 15,
+          "reference": {
+            "loss": 13.014500000000002,
+            "coverage": 0.5169491525423728
+          },
+          "model": {
+            "loss": 12.365340960311848,
+            "coverage": 0.5508474576271186
+          }
+        },
+        "p85": {
+          "iterations": 93,
+          "reference": {
+            "loss": 10.82016186440678,
+            "coverage": 0.8220338983050848
+          },
+          "model": {
+            "loss": 10.450351824183786,
+            "coverage": 0.7796610169491526
+          }
+        }
+      },
+      "launch_minutes": {
+        "n": 517,
+        "days": 118,
+        "crossings": 0,
+        "p10": {
+          "iterations": 16,
+          "reference": {
+            "loss": 14.72181022346112,
+            "coverage": 0.14299080714111936
+          },
+          "model": {
+            "loss": 14.663354080607194,
+            "coverage": 0.13500416101888002
+          }
+        },
+        "p50": {
+          "iterations": 37,
+          "reference": {
+            "loss": 32.08086187982834,
+            "coverage": 0.5278710423781788
+          },
+          "model": {
+            "loss": 32.10060989200277,
+            "coverage": 0.4955307379705238
+          }
+        }
+      }
+    },
+    "2025": {
+      "days_by_block": [
+        1449,
+        355,
+        366,
+        363
+      ],
+      "has_flight": {
+        "iterations": 72,
+        "reference": {
+          "events": 128,
+          "n": 363,
+          "brier": 0.24219578500710093,
+          "auc": 0.5,
+          "average_precision": 0.3526170798898072,
+          "macro_f1": 0.39297658862876256,
+          "confusion": [
+            [
+              235,
+              0
+            ],
+            [
+              128,
+              0
+            ]
+          ]
+        },
+        "raw": {
+          "events": 128,
+          "n": 363,
+          "brier": 0.17174580031825423,
+          "auc": 0.835405585106383,
+          "average_precision": 0.7196679933427785,
+          "macro_f1": 0.6696286147673338,
+          "confusion": [
+            [
+              221,
+              14
+            ],
+            [
+              79,
+              49
+            ]
+          ]
+        },
+        "platt": {
+          "events": 128,
+          "n": 363,
+          "brier": 0.15773004827325215,
+          "auc": 0.835405585106383,
+          "average_precision": 0.7196679933427785,
+          "macro_f1": 0.7377736039875749,
+          "confusion": [
+            [
+              214,
+              21
+            ],
+            [
+              59,
+              69
+            ]
+          ]
+        },
+        "calibration_events": 118
+      },
+      "xc60": {
+        "iterations": 126,
+        "reference": {
+          "events": 25,
+          "n": 363,
+          "brier": 0.06429559278600598,
+          "auc": 0.5,
+          "average_precision": 0.06887052341597796,
+          "macro_f1": 0.48216833095577744,
+          "confusion": [
+            [
+              338,
+              0
+            ],
+            [
+              25,
+              0
+            ]
+          ]
+        },
+        "raw": {
+          "events": 25,
+          "n": 363,
+          "brier": 0.05469406911221636,
+          "auc": 0.8860355029585798,
+          "average_precision": 0.3731973820513034,
+          "macro_f1": 0.5213186813186813,
+          "confusion": [
+            [
+              338,
+              0
+            ],
+            [
+              24,
+              1
+            ]
+          ]
+        },
+        "platt": {
+          "events": 25,
+          "n": 363,
+          "brier": 0.052317605172212574,
+          "auc": 0.8860355029585798,
+          "average_precision": 0.3731973820513034,
+          "macro_f1": 0.5170896438804748,
+          "confusion": [
+            [
+              336,
+              2
+            ],
+            [
+              24,
+              1
+            ]
+          ]
+        },
+        "calibration_events": 30
+      },
+      "triangle100": {
+        "iterations": 92,
+        "reference": {
+          "events": 3,
+          "n": 363,
+          "brier": 0.008196161757156529,
+          "auc": 0.5,
+          "average_precision": 0.008264462809917356,
+          "macro_f1": 0.4979253112033195,
+          "confusion": [
+            [
+              360,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ]
+        },
+        "raw": {
+          "events": 3,
+          "n": 363,
+          "brier": 0.008130881875514327,
+          "auc": 0.9527777777777778,
+          "average_precision": 0.10363636363636364,
+          "macro_f1": 0.4979253112033195,
+          "confusion": [
+            [
+              360,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ]
+        },
+        "platt": {
+          "events": 3,
+          "n": 363,
+          "brier": 0.00817430784155725,
+          "auc": 0.9527777777777778,
+          "average_precision": 0.10363636363636364,
+          "macro_f1": 0.4979253112033195,
+          "confusion": [
+            [
+              360,
+              0
+            ],
+            [
+              3,
+              0
+            ]
+          ]
+        },
+        "calibration_events": 2
+      },
+      "top_triangle": {
+        "iterations": 48,
+        "reference": {
+          "events": 23,
+          "n": 128,
+          "brier": 0.1519387975778547,
+          "auc": 0.5,
+          "average_precision": 0.1796875,
+          "macro_f1": 0.45064377682403434,
+          "confusion": [
+            [
+              105,
+              0
+            ],
+            [
+              23,
+              0
+            ]
+          ]
+        },
+        "raw": {
+          "events": 23,
+          "n": 128,
+          "brier": 0.15023875808638554,
+          "auc": 0.6368530020703933,
+          "average_precision": 0.3483514964077671,
+          "macro_f1": 0.5714285714285714,
+          "confusion": [
+            [
+              100,
+              5
+            ],
+            [
+              19,
+              4
+            ]
+          ]
+        }
+      },
+      "top_km": {
+        "n": 128,
+        "days": 128,
+        "crossings": 0,
+        "p50": {
+          "iterations": 17,
+          "reference": {
+            "loss": 10.53897265625,
+            "coverage": 0.609375
+          },
+          "model": {
+            "loss": 9.733108605157101,
+            "coverage": 0.6171875
+          }
+        },
+        "p85": {
+          "iterations": 63,
+          "reference": {
+            "loss": 10.012044921875,
+            "coverage": 0.875
+          },
+          "model": {
+            "loss": 7.965169928554069,
+            "coverage": 0.8671875
+          }
+        }
+      },
+      "launch_minutes": {
+        "n": 418,
+        "days": 128,
+        "crossings": 0,
+        "p10": {
+          "iterations": 52,
+          "reference": {
+            "loss": 10.95092471590909,
+            "coverage": 0.0543645156926407
+          },
+          "model": {
+            "loss": 11.294259484720481,
+            "coverage": 0.08119419642857142
+          }
+        },
+        "p50": {
+          "iterations": 30,
+          "reference": {
+            "loss": 28.439653721929105,
+            "coverage": 0.38227982954545453
+          },
+          "model": {
+            "loss": 28.231267444223477,
+            "coverage": 0.365817775974026
+          }
+        }
+      }
+    },
+    "2026": {
+      "days_by_block": [
+        1804,
+        366,
+        363,
+        351
+      ],
+      "has_flight": {
+        "iterations": 95,
+        "reference": {
+          "events": 162,
+          "n": 351,
+          "brier": 0.29710023833178345,
+          "auc": 0.5,
+          "average_precision": 0.46153846153846156,
+          "macro_f1": 0.35,
+          "confusion": [
+            [
+              189,
+              0
+            ],
+            [
+              162,
+              0
+            ]
+          ]
+        },
+        "raw": {
+          "events": 162,
+          "n": 351,
+          "brier": 0.2411560830426056,
+          "auc": 0.7595368737344046,
+          "average_precision": 0.7359736371722969,
+          "macro_f1": 0.5787609090123563,
+          "confusion": [
+            [
+              182,
+              7
+            ],
+            [
+              118,
+              44
+            ]
+          ]
+        },
+        "platt": {
+          "events": 162,
+          "n": 351,
+          "brier": 0.20939110336443342,
+          "auc": 0.7595368737344046,
+          "average_precision": 0.7359736371722969,
+          "macro_f1": 0.6714286919048382,
+          "confusion": [
+            [
+              154,
+              35
+            ],
+            [
+              76,
+              86
+            ]
+          ]
+        },
+        "calibration_events": 128
+      },
+      "xc60": {
+        "iterations": 103,
+        "reference": {
+          "events": 33,
+          "n": 351,
+          "brier": 0.08658233617673346,
+          "auc": 0.5,
+          "average_precision": 0.09401709401709402,
+          "macro_f1": 0.47533632286995514,
+          "confusion": [
+            [
+              318,
+              0
+            ],
+            [
+              33,
+              0
+            ]
+          ]
+        },
+        "raw": {
+          "events": 33,
+          "n": 351,
+          "brier": 0.07137177712763275,
+          "auc": 0.8533447684391081,
+          "average_precision": 0.4225146232042433,
+          "macro_f1": 0.6407876627730529,
+          "confusion": [
+            [
+              315,
+              3
+            ],
+            [
+              26,
+              7
+            ]
+          ]
+        },
+        "platt": {
+          "events": 33,
+          "n": 351,
+          "brier": 0.07071096170989455,
+          "auc": 0.8533447684391081,
+          "average_precision": 0.4225146232042433,
+          "macro_f1": 0.6511249661154784,
+          "confusion": [
+            [
+              309,
+              9
+            ],
+            [
+              24,
+              9
+            ]
+          ]
+        },
+        "calibration_events": 25
+      },
+      "triangle100": {
+        "iterations": 21,
+        "reference": {
+          "events": 7,
+          "n": 351,
+          "brier": 0.0196805100981457,
+          "auc": 0.5,
+          "average_precision": 0.019943019943019943,
+          "macro_f1": 0.4949640287769784,
+          "confusion": [
+            [
+              344,
+              0
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "raw": {
+          "events": 7,
+          "n": 351,
+          "brier": 0.018749803124882364,
+          "auc": 0.8795681063122924,
+          "average_precision": 0.322962915573753,
+          "macro_f1": 0.4949640287769784,
+          "confusion": [
+            [
+              344,
+              0
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "platt": {
+          "events": 7,
+          "n": 351,
+          "brier": 0.01731763474665071,
+          "auc": 0.8795681063122924,
+          "average_precision": 0.322962915573753,
+          "macro_f1": 0.4949640287769784,
+          "confusion": [
+            [
+              344,
+              0
+            ],
+            [
+              7,
+              0
+            ]
+          ]
+        },
+        "calibration_events": 3
+      },
+      "top_triangle": {
+        "iterations": 8,
+        "reference": {
+          "events": 29,
+          "n": 162,
+          "brier": 0.15145119224125697,
+          "auc": 0.5,
+          "average_precision": 0.17901234567901234,
+          "macro_f1": 0.45084745762711864,
+          "confusion": [
+            [
+              133,
+              0
+            ],
+            [
+              29,
+              0
+            ]
+          ]
+        },
+        "raw": {
+          "events": 29,
+          "n": 162,
+          "brier": 0.14822331945527867,
+          "auc": 0.5763546798029556,
+          "average_precision": 0.29264823690693137,
+          "macro_f1": 0.45084745762711864,
+          "confusion": [
+            [
+              133,
+              0
+            ],
+            [
+              29,
+              0
+            ]
+          ]
+        }
+      },
+      "top_km": {
+        "n": 162,
+        "days": 162,
+        "crossings": 0,
+        "p50": {
+          "iterations": 49,
+          "reference": {
+            "loss": 11.907132716049382,
+            "coverage": 0.5864197530864198
+          },
+          "model": {
+            "loss": 10.214969087539359,
+            "coverage": 0.5432098765432098
+          }
+        },
+        "p85": {
+          "iterations": 81,
+          "reference": {
+            "loss": 11.098887962962964,
+            "coverage": 0.8580246913580247
+          },
+          "model": {
+            "loss": 9.20216388750673,
+            "coverage": 0.8271604938271605
+          }
+        }
+      },
+      "launch_minutes": {
+        "n": 551,
+        "days": 162,
+        "crossings": 0,
+        "p10": {
+          "iterations": 39,
+          "reference": {
+            "loss": 12.746954041757284,
+            "coverage": 0.1440205884650329
+          },
+          "model": {
+            "loss": 12.81701477109584,
+            "coverage": 0.13873693179248736
+          }
+        },
+        "p50": {
+          "iterations": 26,
+          "reference": {
+            "loss": 32.270451569606664,
+            "coverage": 0.45998908498908503
+          },
+          "model": {
+            "loss": 32.43177655893323,
+            "coverage": 0.45031676142787247
+          }
+        }
+      }
+    }
+  },
+  "personal": {
+    "max_alt_msl_m": {
+      "days": 85,
+      "skipped_days": 0,
+      "method": "ridge_residual",
+      "proxy": "ceiling_m",
+      "raw_mae": 334.5234769933364,
+      "median_mae": 384.98823529411766,
+      "calibrated_mae": 317.0694068117704,
+      "beats_both": true
+    },
+    "climb_p50_mps": {
+      "days": 85,
+      "skipped_days": 0,
+      "method": "isotonic",
+      "proxy": "wstar_mps",
+      "raw_mae": 0.5445930656912576,
+      "median_mae": 0.17290322580645157,
+      "calibrated_mae": 0.17658170253843605,
+      "beats_both": false
+    },
+    "climb_p85_mps": {
+      "days": 85,
+      "skipped_days": 0,
+      "method": "isotonic",
+      "proxy": "wstar_mps",
+      "raw_mae": 0.38685259110605036,
+      "median_mae": 0.3254313725490196,
+      "calibrated_mae": 0.3236615226923525,
+      "beats_both": true
+    }
+  }
+}
