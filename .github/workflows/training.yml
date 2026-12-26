@@ -1,0 +1,25 @@
+name: XC training reports
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 */3 * * *'
+permissions:
+  contents: read
+  issues: write
+  id-token: write
+concurrency:
+  group: training-notifications
+  cancel-in-progress: false
+jobs:
+  report:
+    if: github.ref == 'refs/heads/main' && github.repository == 'cjessett/WN3-PG'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest test_notify
+      - run: python3 notify.py
+        env:
+          GH_TOKEN: ${{ github.token }}

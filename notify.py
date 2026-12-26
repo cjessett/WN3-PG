@@ -1,0 +1,132 @@
+"""Read private training receipts and publish aggregate results only."""
+import json, os, subprocess, hashlib
+from datetime import datetime, timedelta, timezone
+from urllib.parse import quote
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+from zoneinfo import ZoneInfo
+
+TITLE = 'XC training updates'
+PROVIDER = '//iam.googleapis.com/projects/674737654808/locations/global/workloadIdentityPools/wn3pg-reports/providers/github'
+BUCKET = 'wn3-forecast-518402-ridgecast-wn3'
+
+
+def request(url, token=None, data=None):
+    headers = {'Content-Type':'application/json'}
+    if token:
+        headers['Authorization'] = 'Bearer '+token
+    with urlopen(Request(url, json.dumps(data).encode() if data else None, headers), timeout=25) as r:
+        return json.load(r)
+
+
+def reader():
+    oidc = request(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience='+quote('https:'+PROVIDER,safe=''),
+                   os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN'])['value']
+    token = request('https://sts.googleapis.com/v1/token', data=dict(
+        audience=PROVIDER, subjectToken=oidc, subjectTokenType='urn:ietf:params:oauth:token-type:jwt',
+        grantType='urn:ietf:params:oauth:grant-type:token-exchange',
+        requestedTokenType='urn:ietf:params:oauth:token-type:access_token',
+        scope='https://www.googleapis.com/auth/devstorage.read_only'))['access_token']
+    def get(path):
+        try:
+            return request('https://storage.googleapis.com/storage/v1/b/'+BUCKET+'/o/'+quote('wn3pg/'+path,safe='')+'?alt=media',token)
+        except HTTPError as e:
+            if e.code!=404:
+                raise
+    return get
+
+
+def summary(state):
+    r = state['receipt']
+    lines = [f"### {state['run']} · {r['decision']}",
+             f"Training rows beyond baseline: {int(r['count'])}",
+             "Promoted leads: "+(', '.join('D+'+str(int(i)) for i in r.get('promoted',[])) or 'none'),
+             '', '| Lead | Paired days | Decision | Reason |','|---|---:|---|---|']
+    details = []
+    for lead, slot in sorted(state['leads'].items()):
+        c = r.get('comparisons',{}).get(lead,{})
+        groups = c.get('groups',{})
+        days = sum(g['covered']['base']['days'] for g in groups.values())
+        reason = c.get('reason','Collecting evidence' if slot.get('candidate') else 'No challenger')
+        lines.append(f"| D+{int(lead)} | {days} | {c.get('decision','—')} | {reason} |")
+        for field,km in [('groups',100),('long_flights',120)]:
+            for g in c.get(field,{}).values():
+                for side in ('base','candidate'):
+                    m = g['covered'][side]
+                    def score(route):
+                        v=m[route]
+                        return f"{v['hits']}/{v['events']} ({v['false_alerts']})"
+                    details.append(f"| D+{lead} | {km} | {side} | {score('triangle')} | {score('free')} |")
+                    if km==100:
+                        accuracy = '—' if m['route_accuracy'] is None else f"{m['route_accuracy']:.0%}"
+                        mae = '—' if m['launch_mae'] is None else f"{m['launch_mae']:.1f}"
+                        details[-1]+=f" {accuracy} | {mae} |"
+    if details:
+        lines+=['','Hits/events (false alerts). Base is the incumbent.','',
+                '| Lead | km | Model | Triangle | One way | Route accuracy | Launch MAE, min |',
+                '|---|---|---|---|---|---|---|',*details]
+    return '\n'.join(lines)
+
+
+def events(state, now, get, seen):
+    run=state['run']
+    if run not in seen:
+        yield run,summary(state)
+    local=now.astimezone(ZoneInfo('America/Los_Angeles'))
+    sunday=local.date()-timedelta(days=local.isoweekday()%7)
+    if local.date()!=sunday or local.hour>=7:
+        if not run.endswith(str(sunday)):
+            yield 'late-'+str(sunday),f'⚠️ No completed training receipt for {sunday}. Check Cloud Run for a delay or failure.'
+    if state.get('paused'):
+        yield 'paused-'+run,'⚠️ Automatic releases paused. Check rollback history.'
+    pending={}
+    for lead,slot in state['leads'].items():
+        if slot.get('active'):
+            key='live-'+lead+'-'+hashlib.sha256(slot['active'].encode()).hexdigest()[:16]
+            if key not in seen:
+                pending[lead]=key
+    cycle=now.replace(hour=now.hour//6*6,minute=0,second=0,microsecond=0)
+    for i in range(8):
+        if not pending:
+            break
+        init=cycle-timedelta(hours=i*6)
+        root=f'daily/v2/{init.date()}/'+('' if init.hour==12 else f'{init.hour:02d}Z/')
+        published=get(root+'published.json')
+        if not published:
+            continue
+        for lead in list(pending):
+            row=get(root+'d'+str(int(lead))+'.json') or {}
+            if row.get('target') in published and row.get('served')==state['leads'][lead]['active']:
+                yield pending.pop(lead),f'✅ D+{lead} confirmed in published forecast for {row["target"]} ({init:%Y-%m-%d %HZ}).'
+
+
+def gh(*args):
+    return subprocess.check_output(['gh',*args],text=True).strip()
+
+
+def main():
+    issues=json.loads(gh('issue','list','--author','cjessett','--limit','100','--json','number,title'))
+    issue=next((str(x['number']) for x in issues if x['title']==TITLE),None)
+    if not issue:
+        if os.environ['GITHUB_EVENT_NAME']=='workflow_dispatch':
+            raise RuntimeError('Create the XC training updates issue first')
+        print('Waiting for owner opt-in')
+        return
+    comments=gh('api','--paginate',f'repos/cjessett/WN3-PG/issues/{issue}/comments?per_page=100',
+                '--jq','.[] | select(.user.login=="github-actions[bot]") | .body')
+    seen={line[9:-4] for line in comments.splitlines() if line.startswith('<!-- xc: ') and line.endswith(' -->')}
+    try:
+        get=reader()
+        state=get('retrain/v1/automatic/state.json')
+        updates=[(k,b) for k,b in events(state,datetime.now(timezone.utc),get,seen) if k not in seen]
+    except Exception:
+        key='error-'+str(datetime.now(timezone.utc).date())
+        if key not in seen:
+            gh('issue','comment',issue,'--body',f'⚠️ Could not verify training status. Check the reporting workflow.\n<!-- xc: {key} -->')
+        raise
+    if updates:
+        gh('issue','comment',issue,'--body','\n\n'.join(f'{b}\n<!-- xc: {k} -->' for k,b in updates))
+
+
+if __name__=='__main__':
+    main()

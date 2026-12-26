@@ -1,0 +1,32 @@
+import unittest
+from datetime import datetime,timezone
+from notify import events,summary
+
+class Report(unittest.TestCase):
+    def setUp(self):
+        self.now=datetime(2026,12,27,16,tzinfo=timezone.utc)
+        self.state=dict(run='weekly-2026-12-27',receipt=dict(count=1,decision='promote',promoted=[0]),
+                        leads={'0':dict(active='private-id')})
+
+    def test_publication(self):
+        def check(get,seen=set()):
+            return [(k,b) for k,b in events(self.state,self.now,get,seen) if k not in seen]
+        self.assertEqual(len(check(lambda path:None)),1)
+        def get(path):
+            return ['2026-12-27'] if path.endswith('published.json') else dict(target='2026-12-27',served='private-id')
+        updates=check(get)
+        self.assertEqual(len(updates),2)
+        self.assertNotIn('private-id',str(updates))
+        self.assertFalse(check(get,dict(updates)))
+        self.assertEqual(len(check(lambda p: ['2026-12-27'] if 'published' in p else {'served':'base'})),1)
+
+    def test_overdue_and_pause(self):
+        self.state.update(paused=True,run='biweekly-2026-12-20')
+        self.assertEqual(len(list(events(self.state,self.now,lambda p:None,set()))),3)
+
+    def test_metrics(self):
+        score=dict(hits=2,events=3,false_alerts=1)
+        m=dict(days=12,triangle=score,free=score,route_accuracy=.8,launch_mae=None)
+        g=dict(group=dict(covered=dict(base=m,candidate=m)))
+        self.state['receipt']['comparisons']={'0':dict(groups=g,long_flights=g)}
+        self.assertEqual(summary(self.state).count('2/3 (1)'),8)
