@@ -12,7 +12,7 @@ Branch from work/sb-baseline. Use one branch per task, named work/retrain-r1 thr
 | R2 | Model building • wn3pg/retrain.py | Now with fixture | Reproducible candidate and prediction adapter |
 | R3 | Evaluation • wn3pg/promotion.py | Now with fixture | Paired scorecard and machine-readable decision |
 | R4 | Model storage • wn3pg/registry.py | Now with fake bucket | Versioned loader, promotion and rollback |
-| R5 | Integration • daily.py, operations.py, new monthly job and scripts | After R1–R4 | Dry run, scheduler and monitoring |
+| R5 | Integration • daily.py, operations.py, new biweekly job and scripts | After R1–R4 | Dry run, scheduler and monitoring |
 | R6 | Release verification • tests and docs/retraining-runbook.md | Write scenarios now, execute after R5 | Evidence and activation checklist |
 
 ## Shared contract v1
@@ -30,7 +30,7 @@ Use UTC timestamps with offsets and Pacific target dates. Each owner can build l
 
 - Audit deployed scheduler, private archive, latest successful monitor and actual cycle coverage. Distinguish evidence from repository configuration. Reuse daily.forecast and operations.labels behavior, pin Ridgecast reads to one revision, and remove fixed training years from the new path.
 - Use original pre-11 AM forecasts. Never substitute later observations or count a carried-forward display as a new issuance. Audit whether archived vectors can be rebuilt under new transforms. Preserve required pre-transform inputs going forward and flag incompatible rows.
-- Reconcile uploads daily starting two Pacific calendar days later. Recheck the trailing 35 days and reconcile older revisions monthly. Distinguish unavailable coverage from zero recorded flights. Preserve combined triangles including identifiable out-and-returns and flag ambiguous routeType values.
+- Reconcile uploads daily starting two Pacific calendar days later. Recheck the trailing 35 days and reconcile older revisions every two weeks. Distinguish unavailable coverage from zero recorded flights. Preserve combined triangles including identifiable out-and-returns and flag ambiguous routeType values.
 - Pass when reruns produce identical records, corrected flights supersede old labels without double counting, and missing or late forecasts cannot enter training.
 
 ### R2 • Build candidate
@@ -52,15 +52,15 @@ Use UTC timestamps with offsets and Pacific target dates. Each owner can build l
 
 ### R5 • Wire jobs and reports
 
-- Keep forecasting independent of training. Extend the daily monitor to surface missing reports and ingestion gaps. Schedule a separate monthly Cloud Run job using cached data, bounded retries, a runtime limit and a dry-run default. Allow off-season reconciliation without treating June–September as negative examples.
+- Keep forecasting independent of training. Extend the daily monitor to surface missing reports and ingestion gaps. Schedule a separate biweekly Cloud Run job using cached data, bounded retries, a runtime limit and a dry-run default. Allow off-season reconciliation without treating June–September as negative examples.
 - Continue serving the incumbent while the candidate scores in shadow. Keep one frozen candidate through its evaluation window. Queue later data for the next build. Promote only the exact evaluated bundle when R3 passes and activation is enabled. Record predictions and hashes before publication.
-- Pass when replaying a month creates no duplicate releases, the public feed survives a training failure, and private reports show coverage, cost inputs, version and decision.
+- Pass when replaying a 14-day window creates no duplicate releases, the public feed survives a training failure, and private reports show coverage, cost inputs, version and decision.
 
 ### R6 • Verify and activate
 
 - Run python -m unittest discover -s tests and a private end-to-end replay. Include missing labels, delayed uploads, zero positives, a rejected candidate, a simulated passing candidate and rollback. Verify no shadow predictions reach the public feed.
 - Verify deployed schedules and permissions, projected resource use, successful archive writes, matched outcomes and forecast freshness. Document commands to inspect status, disable promotion and restore the previous version.
-- Start with monitoring and shadow scoring only. Enable automatic promotion after the policy is fixed and a staging rollback succeeds. A monthly build does not imply a monthly release. If evidence stays weak, keep serving the incumbent.
+- Start with monitoring and shadow scoring only. Enable automatic promotion after the policy is fixed and a staging rollback succeeds. A biweekly build does not imply a biweekly release. If evidence stays weak, keep serving the incumbent.
 
 ## Record potential within Excellent
 

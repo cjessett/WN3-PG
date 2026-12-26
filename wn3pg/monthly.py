@@ -1,5 +1,6 @@
-"""Monthly training and optional promotion of verified 12Z challengers."""
-from datetime import UTC, datetime
+"""Biweekly training and optional promotion of verified 12Z challengers."""
+from datetime import UTC, date, datetime, timedelta
+from .labels import PACIFIC
 import json
 import os
 import re
@@ -8,13 +9,25 @@ from . import cloud_cache, operations, retrain, promotion, registry
 from .daily import DIGEST, PREFIX
 
 
+def period_id(now):
+    """Stable Pacific Sunday boundaries across DST, New Year and legacy monthly IDs."""
+    if now.utcoffset() is None:
+        raise ValueError("Expected timezone-aware training time")
+    day = now.astimezone(PACIFIC).date()
+    anchor = date(2027,1,3)
+    start = day - timedelta(days=(day-anchor).days % 14)
+    return f"biweekly-{start}"
+
+
 def run(bucket, now, revision, code):
-    run_id = now.strftime("%Y-%m")
+    run_id = period_id(now)
     automatic = os.getenv("AUTO_LEARN")=="1"
     root = retrain.ROOT + ("/automatic" if automatic else "")
     report = bucket.blob(f"{root}/runs/{run_id}.json")
     if report.exists():
         return json.loads(report.download_as_bytes())
+    if callable(revision):
+        revision = revision()
     if not re.fullmatch("[0-9a-f]{40}", revision):
         raise ValueError("Unpinned labels")
     raw = bucket.blob(PREFIX+"/sb-xc-v2.npz").download_as_bytes()
@@ -53,8 +66,10 @@ if __name__ == "__main__":
     import requests
     if os.getenv("CLOUD_RUN_JOB")!="wn3pg-monthly":
         raise RuntimeError("Run only in the private monthly job")
-    response = requests.get("https://api.github.com/repos/cjessett/ridgecast/commits/data",
+    def resolve_revision():
+        response = requests.get("https://api.github.com/repos/cjessett/ridgecast/commits/data",
                             timeout=30)
-    response.raise_for_status()
-    info = run(cloud_cache.bucket(),datetime.now(UTC),response.json()["sha"],os.environ["CODE_REV"])
-    print("Monthly",info["run"],info["count"],info["decision"],info["excluded"])
+        response.raise_for_status()
+        return response.json()["sha"]
+    info = run(cloud_cache.bucket(),datetime.now(UTC),resolve_revision,os.environ["CODE_REV"])
+    print("Biweekly",info["run"],info["count"],info["decision"],info["excluded"])

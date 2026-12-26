@@ -15,7 +15,7 @@ fi
 headers=--headers
 if [[ "$action" == update ]]; then headers=--update-headers; fi
 gcloud scheduler jobs "$action" http "$job" --project="$project" --location="$region" \
-  --schedule='17 4 3 * *' --time-zone=America/Los_Angeles \
+  --schedule='17 4 * * 0' --time-zone=America/Los_Angeles \
   --uri="https://run.googleapis.com/v2/projects/$project/locations/$region/jobs/$job:run" \
   --http-method=POST --oauth-service-account-email="$account" \
   "$headers"='Content-Type=application/json' --message-body='{}'
