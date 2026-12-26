@@ -18,3 +18,11 @@ class WindTests(unittest.TestCase):
         self.assertFalse(passes([(10,"SW"),(5.99,"W")],rule))
         self.assertFalse(passes([(2,"S"),(6,"W")],rule))
         self.assertFalse(passes([(1,"N"),(1,"S")],rule))
+
+    def test_easterly_variant(self):
+        rule = "southerly_or_EW"
+        pair = [(5.99, "E"), (9, "SE")]
+        self.assertTrue(passes(pair, rule))
+        self.assertFalse(passes(pair, "southerly_or_W"))
+        for item in [(6, "E"), (1, "NE"), (6, "W"), (10, "S")]:
+            self.assertFalse(passes([pair[0], item], rule))

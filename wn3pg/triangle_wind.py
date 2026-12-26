@@ -31,7 +31,9 @@ def passes(pair, mode):
             return speed < 10
         if mode == "west_cap":
             return speed < (6 if sector == "W" else 10)
-        if mode == "southerly_or_W":
+        if mode == "southerly_or_EW" and sector == "E":
+            return speed < 6
+        if mode in ("southerly_or_W", "southerly_or_EW"):
             return (sector in ("SE","S","SW") and speed < 10) or (sector == "W" and speed < 6)
         if mode == "southerly":
             return sector in ("SE","S","SW") and speed < 10
@@ -61,14 +63,15 @@ def main():
                   *[f"{s:.1f}{d}" for pair in r["wind"].values() for s,d in pair])
     for y in (2025, 2026, None):
         sample = [r for r in excellent if y is None or r["day"].year == y]
-        alerts = [dict(rank=r["rank"], flag=passes(r["wind"]["925"],"southerly_or_W"))
-                  for r in sample]
-        for threshold in (100,120,130):
-            items = [(a, r["km"].get("triangle",0) >= threshold) for a,r in zip(alerts,sample)]
-            print(y,threshold,len(items),sum(a["flag"] for a,_ in items),
-                  sum(a["flag"] and hit for a,hit in items),equal_budget(items))
+        for rule in ("southerly_or_W", "southerly_or_EW"):
+            alerts = [dict(rank=r["rank"], flag=passes(r["wind"]["925"],rule))
+                      for r in sample]
+            for threshold in (100,120,130):
+                items = [(a, r["km"].get("triangle",0) >= threshold) for a,r in zip(alerts,sample)]
+                print(rule,y,threshold,len(items),sum(a["flag"] for a,_ in items),
+                      sum(a["flag"] and hit for a,hit in items),equal_budget(items))
     for level in ("925","850","both"):
-        for mode in ("all","light","west_cap","southerly","southerly_or_W","S_or_W","S"):
+        for mode in ("all","light","west_cap","southerly","southerly_or_W","southerly_or_EW","S_or_W","S"):
             selected = [r for r in excellent if mode == "all" or all(
                 passes(pair,mode) for k,pair in r["wind"].items() if level in (k,"both"))]
             print(level,mode,len(selected),*[sum(r["km"].get("triangle",0)>=t

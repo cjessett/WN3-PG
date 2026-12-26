@@ -16,3 +16,7 @@ Use the wind **from** direction of the ensemble mean vector at 11 AM and 3 PM Pa
 At 925 hPa the broader rule caught 2/2 long triangle days in 2025 with 13 alerts and 3/3 in 2026 with 22 alerts. The matched rank budgets caught 1 and 2 respectively, averaging ties. December 6 had SE 4.1 mph then S 2.2 mph at 925 hPa. The broader screen missed four 100–119 km days. No reason to change the general rating.
 
 The levels are pressure surfaces, not fixed altitudes or launch winds. Mean-vector cancellation can hide stronger members. Multiple definitions were inspected on these same dates. Test this frozen rule prospectively against rank alone, audit member agreement separately and preserve the original P4 baseline. No public flag or safety inference.
+
+## Light easterly sensitivity
+
+Adding E under 6 mph at 925 hPa, keeping all other sectors unchanged, increased alerts from 35 to 44. The nine additional dates included two more 100 km triangles (102.423 km on January 16, 2025 and 119.377 km on November 14, 2026). Both had light easterlies at 11 AM and a different direction by 3 PM. This does not establish the effect of sustained easterlies. Hits increased from 6 to 8 of 10 at 100 km. Both variants caught all five 120 km days and both 130 km days. Keep the narrower record screen for comparison and evaluate the broader rule separately for 100 km potential. No production changes.
