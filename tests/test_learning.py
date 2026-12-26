@@ -50,8 +50,8 @@ class AutoTests(unittest.TestCase):
         self.assertEqual(result['unfinalized_labels'],[day])
         self.assertEqual(result['missing'],1)
         learning.write(self.bucket,0,dict(policy=learning.POLICY,model='base',extension=None,
-                       leads={'0':self.slot},run='2027-01'))
-        info=dict(model='base',extension=None,run='2027-02')
+                       leads={'0':self.slot},run='biweekly-2027-01-03'))
+        info=dict(model='base',extension=None,run='weekly-2027-01-10')
         learning.advance(self.bucket,self.rows,self.labels,self.now,info,{})
         self.assertEqual(learning.read(self.bucket)[1]['leads']['0']['candidate'],'trial')
         self.labels[day]['claim_final_checked_ms']=final

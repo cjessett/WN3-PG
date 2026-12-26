@@ -139,20 +139,20 @@ class TestTrain(TestCase):
             registry.switch(bucket,1,first)
         self.assertEqual(registry.switch(bucket,2)["candidate"],first["candidate"])
 
-    def test_biweekly_schedule(self):
+    def test_weekly_schedule(self):
         from datetime import timedelta
         start=datetime(2027,1,3,8,tzinfo=UTC)
-        self.assertEqual(monthly.period_id(start),"biweekly-2027-01-03")
-        self.assertEqual(monthly.period_id(start-timedelta(seconds=1)),"biweekly-2026-12-20")
+        self.assertEqual(monthly.period_id(start),"weekly-2027-01-03")
+        self.assertEqual(monthly.period_id(start-timedelta(seconds=1)),"weekly-2026-12-27")
         for i in range(53):
             # Scheduler fires at 04:17 Pacific across both daylight saving changes.
             local=start.astimezone(monthly.PACIFIC).replace(hour=4,minute=17)+timedelta(weeks=i)
             self.assertEqual(monthly.period_id(local.astimezone(UTC)),
-                             "biweekly-"+str(start.date()+timedelta(weeks=i-i%2)))
+                             "weekly-"+str(start.date()+timedelta(weeks=i)))
         with self.assertRaises(ValueError):
             monthly.period_id(start.replace(tzinfo=None))
 
-    def test_off_week_skips_remote_work(self):
+    def test_same_week_skips_remote_work(self):
         from datetime import timedelta
         from unittest.mock import Mock
         start=datetime(2027,1,3,13,tzinfo=UTC)
@@ -162,11 +162,23 @@ class TestTrain(TestCase):
                           retrain.encode(dict(run=key)))
         resolve=Mock(return_value="invalid")
         with patch.dict("os.environ",AUTO_LEARN="1"):
-            self.assertEqual(monthly.run(bucket,start+timedelta(days=7),resolve,"code"),dict(run=key))
+            self.assertEqual(monthly.run(bucket,start+timedelta(days=6),resolve,"code"),dict(run=key))
             resolve.assert_not_called()
             with self.assertRaisesRegex(ValueError,"Unpinned"):
-                monthly.run(bucket,start+timedelta(days=14),resolve,"code")
+                monthly.run(bucket,start+timedelta(days=7),resolve,"code")
             resolve.assert_called_once()
+
+    def test_migration_honors_only_matching_sunday(self):
+        bucket=Bucket()
+        key="biweekly-2026-12-20"
+        retrain.save_once(bucket,f"{retrain.ROOT}/automatic/runs/{key}.json",
+                          retrain.encode(dict(run=key)))
+        with patch.dict("os.environ",AUTO_LEARN="1"):
+            saturday=datetime(2026,12,26,18,tzinfo=UTC)
+            sunday=datetime(2026,12,27,12,17,tzinfo=UTC)
+            self.assertEqual(monthly.run(bucket,saturday,"invalid","code"),dict(run=key))
+            with self.assertRaisesRegex(ValueError,"Unpinned"):
+                monthly.run(bucket,sunday,"invalid","code")
 
     def test_git_snapshot_retries_and_pins(self):
         import subprocess

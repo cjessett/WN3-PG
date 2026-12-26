@@ -1,5 +1,5 @@
-"""Biweekly training and optional promotion of verified 12Z challengers."""
-from datetime import UTC, date, datetime, timedelta
+"""Weekly training and optional promotion of verified 12Z challengers."""
+from datetime import UTC, datetime, timedelta
 from .labels import PACIFIC, iter_days
 import json
 import os
@@ -47,9 +47,8 @@ def period_id(now):
     if now.utcoffset() is None:
         raise ValueError("Expected timezone-aware training time")
     day = now.astimezone(PACIFIC).date()
-    anchor = date(2027,1,3)
-    start = day - timedelta(days=(day-anchor).days % 14)
-    return f"biweekly-{start}"
+    start = day - timedelta(days=day.isoweekday() % 7)
+    return f"weekly-{start}"
 
 
 def run(bucket, now, revision, code):
@@ -59,6 +58,10 @@ def run(bucket, now, revision, code):
     report = bucket.blob(f"{root}/runs/{run_id}.json")
     if report.exists():
         return json.loads(report.download_as_bytes())
+    # A pre-migration run may already have completed this Sunday’s window.
+    legacy = bucket.blob(f"{root}/runs/biweekly-{run_id.removeprefix('weekly-')}.json")
+    if legacy.exists():
+        return json.loads(legacy.download_as_bytes())
     outcomes = None
     if revision is None:
         revision,outcomes = flight_snapshot()
@@ -103,4 +106,4 @@ if __name__ == "__main__":
     if os.getenv("CLOUD_RUN_JOB")!="wn3pg-monthly":
         raise RuntimeError("Run only in the private monthly job")
     info = run(cloud_cache.bucket(),datetime.now(UTC),None,os.environ["CODE_REV"])
-    print("Biweekly",info["run"],info["count"],info["decision"],info["excluded"])
+    print("Weekly",info["run"],info["count"],info["decision"],info["excluded"])

@@ -18,7 +18,7 @@ done
 gcloud storage cat "gs://$project-ridgecast-wn3/wn3pg/retrain/v1/automatic/state.json" |
   python3 -c 'import json,sys
 state=json.load(sys.stdin)
-print("Biweekly decision",state["receipt"]["decision"])
+print("Weekly decision",state["receipt"]["decision"])
 print("New training rows",state["receipt"]["count"])
 print("Comparing leads",sorted(k for k,v in state["leads"].items() if v.get("candidate")))
 print("Promoted leads",sorted(k for k,v in state["leads"].items() if v.get("active")))'
