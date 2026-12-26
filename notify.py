@@ -38,33 +38,41 @@ def reader():
 
 def summary(state):
     r = state['receipt']
+    latest = r.get("latest_training_flight","Unavailable in older report") or "None beyond baseline"
+    scored = max((c.get(k) or "" for c in r.get("comparisons",{}).values()
+                  for k in ("latest_preliminary","latest_paired")),default="") or "—"
     lines = [f"### {state['run']} · {r['decision']}",
-             f"Training rows beyond baseline: {int(r['count'])}",
-             "Promoted leads: "+(', '.join('D+'+str(int(i)) for i in r.get('promoted',[])) or 'none'),
-             '', '| Lead | Paired days | Decision | Reason |','|---|---:|---|---|']
+             f"- Latest recorded flight date used in this training build (Pacific): **{latest}**",
+             f"- Latest training date including no-flight days: {max(r.get('dates',[]),default='—')}",
+             f"- Latest paired forecast date scored: {scored}",
+             f"- Training rows beyond baseline: {int(r['count'])}",
+             "- Promoted leads: "+(', '.join('D+'+str(int(i)) for i in r.get('promoted',[])) or 'none'),
+             '', 'Preliminary scores start at two days and may change with late uploads. Only finalized days count toward promotion.',
+             '', '| Lead | Preliminary days | Final days | Decision | Reason |','|---|---:|---:|---|---|']
     details = []
     for lead, slot in sorted(state['leads'].items()):
         c = r.get('comparisons',{}).get(lead,{})
         groups = c.get('groups',{})
         days = sum(g['covered']['base']['days'] for g in groups.values())
+        early = sum(g['covered']['base']['days'] for g in c.get('preliminary',{}).values())
         reason = c.get('reason','Collecting evidence' if slot.get('candidate') else 'No challenger')
-        lines.append(f"| D+{int(lead)} | {days} | {c.get('decision','—')} | {reason} |")
-        for field,km in [('groups',100),('long_flights',120)]:
+        lines.append(f"| D+{int(lead)} | {early} | {days} | {c.get('decision','—')} | {reason} |")
+        for field,km,status in [('preliminary',100,'Preliminary'),('groups',100,'Final'),('long_flights',120,'Final')]:
             for g in c.get(field,{}).values():
                 for side in ('base','candidate'):
                     m = g['covered'][side]
                     def score(route):
                         v=m[route]
                         return f"{v['hits']}/{v['events']} ({v['false_alerts']})"
-                    details.append(f"| D+{lead} | {km} | {side} | {score('triangle')} | {score('free')} |")
+                    details.append(f"| D+{lead} | {status} | {km} | {side} | {score('triangle')} | {score('free')} |")
                     if km==100:
                         accuracy = '—' if m['route_accuracy'] is None else f"{m['route_accuracy']:.0%}"
                         mae = '—' if m['launch_mae'] is None else f"{m['launch_mae']:.1f}"
                         details[-1]+=f" {accuracy} | {mae} |"
     if details:
         lines+=['','Hits/events (false alerts). Base is the incumbent.','',
-                '| Lead | km | Model | Triangle | One way | Route accuracy | Launch MAE, min |',
-                '|---|---|---|---|---|---|---|',*details]
+                '| Lead | Status | km | Model | Triangle | One way | Route accuracy | Launch MAE, min |',
+                '|---|---|---|---|---|---|---|---|',*details]
     return '\n'.join(lines)
 
 

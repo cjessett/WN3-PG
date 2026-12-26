@@ -30,3 +30,9 @@ class Report(unittest.TestCase):
         g=dict(group=dict(covered=dict(base=m,candidate=m)))
         self.state['receipt']['comparisons']={'0':dict(groups=g,long_flights=g)}
         self.assertEqual(summary(self.state).count('2/3 (1)'),8)
+
+        self.state['receipt'].update(latest_training_flight='2026-12-23',dates=['2026-12-24'])
+        self.state['receipt']['comparisons']['0'].update(preliminary=g,latest_preliminary='2026-12-25')
+        body=summary(self.state)
+        for value in ('2026-12-23','2026-12-24','2026-12-25','| D+0 | 12 | 12 |','| Preliminary | 100 |'):
+            self.assertIn(value,body)
