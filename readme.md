@@ -1,95 +1,43 @@
-# Santa Barbara Paragliding Predictive Forecast — Model Plan
+# WN3-PG · Santa Barbara cross-country paragliding
 
-This plan outlines a **two-stage hybrid architecture** designed for the Santa Barbara microclimate (coastal marine layer meeting the Santa Ynez Mountains). It leverages **2,000+ historical flight metadata records** for broad generalization and **\~100 personal `.igc` tracklogs** as a physics calibration layer.
+WN3-PG uses WeatherNext 3 forecasts and recorded Santa Barbara flights to rank days for cross-country (XC) flying. [Ridgecast](https://cjessett.github.io/ridgecast/) displays the results. A high rank describes historical XC potential. It cannot tell you whether launching is safe.
 
----
+**Looking for the model? Open [work/sb-baseline](https://github.com/cjessett/WN3-PG/tree/work/sb-baseline).** This default branch runs the reporting workflow.
 
-## 1. System Architecture Overview
+## Which branch should I use?
 
-At inference time, all models receive **only weather features, site metadata, and calendar context** (zero flight-log leakage). Forecasts blend **WeatherNext 3** (long-range, frequent updates) with **HRRR / RRFS (3 km)** (short-range 0–48h terrain and marine-layer resolution).
+| | [main](https://github.com/cjessett/WN3-PG/tree/main) | [work/sb-baseline](https://github.com/cjessett/WN3-PG/tree/work/sb-baseline) |
+|---|---|---|
+| Responsibility | Read training results and post GitHub updates | Fetch weather, score forecasts, train and evaluate challengers |
+| Runs on | GitHub Actions | Google Cloud Run and Cloud Scheduler |
+| Start here | [Reporting guide](docs/notifications.md) | [Model guide](https://github.com/cjessett/WN3-PG/blob/work/sb-baseline/readme.md) |
+| Change here | Email report content, notification timing, Google read access | Features, flight labels, model logic, release rules, cloud jobs |
+| Release | Push reviewed workflow or reporter changes to main | Deploy the affected job from the model branch |
 
-* **Stage 1 (Broad Metadata Models — 2,000+ rows):** Predicts flyability, flight type, XC distance ranges, and launch timing. [flight metadata](https://github.com/cjessett/ridgecast/tree/data)
-* **Stage 2 (IGC Calibration Layer — \~100 rows):** Applies regularized residual correction to translate weather-derived thermal/ceiling proxies into physical units (altitude in meters/feet, climb rate in m/s).
+These branches have separate responsibilities and have diverged. A change on one does not appear on the other. Target a pull request at the branch that owns the files. For a new report field, let the reporter handle older reports and update the training job to write the field. Avoid merging entire branches just to move one change.
 
----
+The website and flight archive live in a separate repository. Edit [Ridgecast main](https://github.com/cjessett/ridgecast) for the interface. [Ridgecast data](https://github.com/cjessett/ridgecast/tree/data) provides recorded outcomes.
 
-## 2. Weather Data Sources & Horizon Strategy
+## Follow one forecast
 
-Because **historical training data** (reanalysis/archives) and **live inference data** (operational forecasts) have different resolutions, align your feature extraction across both stages:
+1. The forecast job reads WeatherNext 3 for an October–May target day. It compares that weather with historical days and publishes a percentile, route tendency and launch estimate to Ridgecast.
+2. The job saves the original forecast privately. A challenger is a candidate model scored alongside the current model on the same future dates. Only the active forecast reaches users.
+3. Each Sunday the training job refreshes flight outcomes and builds candidates. Recent comparisons are preliminary. Only finalized comparisons can change the active model, separately for each forecast horizon.
+4. This branch reads the saved decision and checks published forecasts. A promotion and the first confirmed use of the promoted model are separate events.
 
-| Data Source | Role | Resolution & Update | Best Use in Santa Barbara | Access / Notes |
-| :--- | :--- | :--- | :--- | :--- |
-| **WeatherNext 3** | Primary Medium/Long-Range Forecast (2–10+ days) & Hourly Refresh | 5 km surface (temp/dewpoint), 10 km surface wind/radiation/cloud, **0.25° (\~25 km) 3D pressure levels** (every 6h) | Synoptic setup, long-range trend forecasting, frequent hourly updates | 25 km 3D grid smears the Santa Ynez ridge; pair with HRRR/RRFS inside 48h. |
-| **HRRR (High-Resolution Rapid Refresh)** | Short-Range Forecast (0–18h / 48h) & Historical Archive | **3 km grid**, hourly updates, full vertical sigma/pressure levels | Resolving Santa Ynez ridge channeling, sea-breeze convergence, marine-layer depth | Best free archive for U.S. historical training via AWS S3 / `Herbie` Python package. |
-| **RRFS (Rapid Refresh Forecast System)** | Next-Gen Short-Range Forecast (0–60h+) | **3 km grid** (NOAA replacement/complement to HRRR) | Ensemble spread and short-range convection inside 48h | Gradually superseding HRRR; good to integrate for future-proofing. |
-| **ECMWF (IFS) & GFS** | Ensemble Uncertainty & Sanity Checks | \~9 km (IFS) / \~25 km (GFS), 6–12h updates | Generating **model-disagreement features** (e.g., wind direction spread at 850 hPa) | Available via Open-Meteo API, NOAA NOMADS, or AWS Open Data. |
-| **ERA5 (Copernicus)** | Long-Term Historical Reanalysis (Training Fallback) | **0.25° (\~25–31 km)**, hourly, back to 1940 | Filling historical gaps where HRRR archives are incomplete or matching older flights | Easy API access via CDS API or Open-Meteo Historical Weather API. |
-| **NOAA ISD / Synoptic (MesoWest) Surface Obs** | Ground-Truth Microclimate Anchor (Optional) | Station-level (e.g., **KSBA**, Santa Ynez Airport, coastal buoys) | Capturing actual coastal vs. inland pressure gradients and morning marine-layer fog | Free historical CSVs via NOAA / Synoptic Data API. |
+## See results or start contributing
 
-### Horizon-Based Blending at Inference
+- [Latest reports in issue #2](https://github.com/cjessett/WN3-PG/issues/2) · [Reporting workflow](https://github.com/cjessett/WN3-PG/actions/workflows/training.yml) · [Subscribe or troubleshoot](docs/notifications.md)
+- [Training schedule, release criteria and rollback](https://github.com/cjessett/WN3-PG/blob/work/sb-baseline/docs/retraining-runbook.md)
+- [Research and task index](https://github.com/cjessett/WN3-PG/blob/work/sb-baseline/TASKS.md) · [Original proposal, preserved for context](https://github.com/cjessett/WN3-PG/blob/561d5d51687d9f89b77d9386198b90019f8608eb/readme.md)
 
-* **Short-Range (0–48 hours):** Drive features with **HRRR / RRFS (3 km)** blended with **WeatherNext 3** surface fields.
-* **Medium/Long-Range (2–10+ days):** Drive **M1–M4** primarily with **WeatherNext 3**, adding **ECMWF/GFS spread** as a confidence indicator.
+For a fresh local checkout with both branches available side by side, run the following from a new directory. The tests use fixtures and require no cloud credentials.
 
----
+```bash
+git clone https://github.com/cjessett/WN3-PG.git
+cd WN3-PG
+python3 -m unittest test_notify
+git worktree add ../wn3pg-model work/sb-baseline
+```
 
-## 3. Model Breakdown: What Predicts What & Why
-
-| Model ID | Target Output | Model Architecture | Why It Is Suited |
-| :--- | :--- | :--- | :--- |
-| **M1: Flyability & Quality Tier** | Class probabilities: `Poor`, `Good`, `Excellent` (or binary $P(\text{Fly})$ and $P(\text{XC} \ge 60\text{ pts})$) | **LightGBM / CatBoost Classifier** (with ordinal weighting or multi-class log-loss) | Tabular weather features have sharp, non-linear go/no-go thresholds (e.g., wind $> 22\text{ km/h}$ from the North kills flyability instantly regardless of thermal strength). |
-| **M2: Recommended Flight Type** | Class probabilities: `Straight / Downwind`, `Out-and-Back`, `FAI Triangle` | **CatBoost / LightGBM Classifier** | Directly captures interactions between wind speed, wind alignment relative to the Santa Ynez ridge line ($\sin\theta, \cos\theta$), and launch window length. |
-| **M3: Potential XC Distance** | Quantile range: $p_{50}$ (typical good flight) and $p_{85}$ (top-end day) in km | **LightGBM Quantile Regressor** (`objective='quantile'`, $\alpha \in \{0.50, 0.85\}$) | Metadata distance is right-skewed and contains pilot bomb-outs. Predicting quantiles provides realistic uncertainty bands instead of a misleading mean. |
-| **M4: Launch Trigger Window** | Estimated launch window ($p_{10}$ and $p_{50}$ launch time) | **LightGBM Quantile Regressor** (with weekday/weekend features held neutral at inference) | Separates thermal trigger timing from human scheduling bias by explicitly conditioning on `is_weekend` during training and setting it to `1` (or marginalizing) at inference. |
-| **M5: Top of Usable Lift (Ceiling)** | Bias-corrected ceiling (MSL / ft) | **Ridge Regression / ElasticNet** (Residual Calibrator) | With only \~100 `.igc` files, a tree model will overfit. Predicting the residual (`igc_max_alt - weather_PBL_or_LCL`) with strong L2 regularization safely captures Santa Barbara's local marine-layer/inversion offset. |
-| **M6: Thermal Strength ($W^*$ / Climb Rate)** | Expected climb rate band (m/s) | **Isotonic Regression / Regularized Monotonic Linear Model** | Enforces physical monotonicity (higher lapse rate / solar heating / $W^*$ index $\rightarrow$ equal or stronger climb rate) while preventing overfitting on \~100 personal tracks. |
-
----
-
-## 4. Feature Engineering Strategy
-
-All weather features should be extracted per site cluster (grouping launches within a \~5 km radius, e.g., La Cumbre, Parma, Elings, Divide).
-
-* **Wind & Ridge Alignment:** 10 m surface wind, 850 hPa (ridge-top), and 700 hPa winds. Encode direction as $\sin(\theta)$ and $\cos(\theta)$ and compute cross-ridge vs. along-ridge components.
-* **Thermal & Stability Metrics:**
-  * Boundary Layer (BL) height & Lifting Condensation Level (LCL)
-  * Thermal velocity index ($W^*$)
-  * Surface-to-850 hPa and 850-to-700 hPa lapse rates
-  * Buoyancy-to-Shear (B/S) ratio
-* **Santa Barbara Microclimate Features:**
-  * Coastal-to-inland surface pressure / wind gradient (sea-breeze convergence proxy)
-  * Marine-layer / inversion depth below 4,000 ft MSL (dewpoint depression profiles)
-  * Direct solar irradiance (SSRD/FDIR) and low/mid cloud cover
-* **Context & De-biasing Features:** Day of year (sun angle), 48-hour lagged rainfall (soil moisture), `is_weekend` / holiday flag (controls for pilot population activity on `Poor` vs. `No-Flight` days).
-
----
-
-## 5. Training & Validation Protocol
-
-### A. Leakage-Safe Data Splitting
-
-* **Never use random K-Fold splits.** Weather days are strongly autocorrelated; random splits leak adjacent days' weather into validation and artificially inflate accuracy.
-* **Use Blocked Time-Series / Season-Grouped CV:** Hold out entire flying seasons or contiguous 2–4 month blocks for validation and testing (e.g., Train: 2019–2023, Val: 2024, Test: 2025).
-* **Zero-Flight Handling:** Include non-flight days in **M1** so the model learns what *unflyable* weather looks like. Do not include zero-flight days in **M2, M3, or M4** (conditional on the day being flyable).
-
-### B. Training Workflow
-
-1. **Stage 1 Training (2,000+ Metadata Rows):**
-   * Train **M1–M4** using `LightGBM` / `CatBoost` with early stopping on the validation season block.
-   * For **M1**, apply **Isotonic or Platt probability calibration** on the validation set so predicted percentages match real-world hit rates.
-   * For **M3** and **M4**, evaluate using **Pinball Loss** (quantile loss) rather than RMSE.
-2. **Stage 2 Calibration (\~100 `.igc` Files):**
-   * Parse `.igc` files locally (`aerofiles` or `igc-lib`) to extract daily `max_alt_msl` and 30–60s averaged thermal climb quantiles.
-   * Match `.igc` days against the corresponding weather reanalysis profiles.
-   * Fit **M5 (Ceiling Residual)** and **M6 (Climb Rate)** using **Leave-One-Day-Out Cross-Validation (LODOCV)** to maximize your small sample size without overfitting.
-   * Apply shrinkage per site cluster: if a specific Santa Barbara launch has fewer than 10 matched `.igc` tracks, shrink the residual offset toward zero (falling back to the raw physics model's PBL/LCL and $W^*$).
-
----
-
-## 6. Evaluation Metrics & Guardrails
-
-* **M1 (Quality Tier):** Macro F1-score, ROC-AUC, and Brier Score (measures probability calibration).
-* **M2 (Flight Type):** Confusion matrix and Macro F1-score (watch for class imbalance favoring straight flights).
-* **M3 & M4 (Distance & Launch Window):** Pinball loss and **empirical coverage** (e.g., \~85% of actual top flights should fall below the $p_{85}$ prediction).
-* **M5 & M6 (IGC Calibrators):** Mean Absolute Error (MAE) compared directly against the *uncalibrated* weather physics baseline (PBL/LCL and $W^*$). Only deploy the calibration if it beats the baseline in LODOCV.
-* **Caveat Display in UI:** Always label M5 and M6 outputs with a note indicating they are *calibrated to \~100 personal tracks* (accounting for your wing class and local style).
+The model checkout has its own [Python setup instructions](https://github.com/cjessett/WN3-PG/blob/work/sb-baseline/readme.md#local-development). The IGC track archive in this repository is historical research material. Neither the reporter nor its tests need it.
