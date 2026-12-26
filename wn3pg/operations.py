@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from .labels import iter_days, PACIFIC
+from .labels import iter_days, PACIFIC, is_claim_final
 from .outlook import enrich
 
 EXTRA="wn3pg/training/lead246-v1.npz"
@@ -174,6 +174,9 @@ def monitor(bucket,now):
     mature=[r for r in rows if str(first)<=r["target"]<=str(today-timedelta(days=2))]
     from .record_shadow import assess as shadow_assess, VERSION
     report=dict(record_version=VERSION, record_status="private_only",
+                label_status="provisional_after_two_days",
+                finalized_targets=len({r["target"] for r in mature
+                                       if is_claim_final(outcomes.get(r["target"],{}),r["target"],now)}),
                 record_missing=sum(r.get("record_shadow",{}).get("version")!=VERSION for r in mature),
                 record_shadow=shadow_assess(mature,outcomes),
                 as_of=str(today),issued=len(mature),missing_labels=sum(

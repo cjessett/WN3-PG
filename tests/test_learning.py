@@ -3,6 +3,7 @@ from datetime import datetime, UTC, timedelta
 from unittest.mock import patch
 from tests.test_retrain import Bucket
 from wn3pg import learning, retrain
+from wn3pg.labels import claim_cutoff_ms
 
 
 class AutoTests(unittest.TestCase):
@@ -10,7 +11,7 @@ class AutoTests(unittest.TestCase):
         self.bucket=Bucket()
         self.first=datetime(2027,1,1,12,tzinfo=UTC)
         self.slot=dict(candidate="trial",frozen="2027-01-01T10:00:00+00:00")
-        self.now=self.first+timedelta(days=26)
+        self.now=self.first+timedelta(days=35)
         self.rows=[]
         self.labels={}
         for i in range(20):
@@ -18,7 +19,9 @@ class AutoTests(unittest.TestCase):
             d=str(init.date())
             triangle=i%2==0
             self.labels[d]=dict(triangle100=int(triangle),free100=int(not triangle),
-                                triangle120=int(triangle),free120=int(not triangle),has_flight=1,xc60=1,top_triangle=int(triangle),launch_p10_min=600)
+                                triangle120=int(triangle),free120=int(not triangle),has_flight=1,xc60=1,top_triangle=int(triangle),launch_p10_min=600,
+                                claim_final_checked_ms=claim_cutoff_ms(init.date()),
+                                claim_final_next_checked_ms=claim_cutoff_ms(init.date()+timedelta(days=1)))
             def pred(rank):
                 return dict(triangle100=rank if triangle else 20,free100=20 if triangle else rank,
                             launch=[600,650],route="mixed")
@@ -37,6 +40,24 @@ class AutoTests(unittest.TestCase):
         self.rows.pop()
         self.assertEqual(self.evaluate()["decision"],"hold")
         self.assertEqual(self.evaluate()["missing"],1)
+
+    def test_unfinalized_hold_and_keep_frozen_challenge(self):
+        day=self.rows[0]['target']
+        final=self.labels[day]['claim_final_checked_ms']
+        self.labels[day]['claim_final_checked_ms']=final-1
+        result=self.evaluate()
+        self.assertEqual(result['decision'],'hold')
+        self.assertEqual(result['unfinalized_labels'],[day])
+        self.assertEqual(result['missing'],1)
+        learning.write(self.bucket,0,dict(policy=learning.POLICY,model='base',extension=None,
+                       leads={'0':self.slot},run='2027-01'))
+        info=dict(model='base',extension=None,run='2027-02')
+        learning.advance(self.bucket,self.rows,self.labels,self.now,info,{})
+        self.assertEqual(learning.read(self.bucket)[1]['leads']['0']['candidate'],'trial')
+        self.labels[day]['claim_final_checked_ms']=final
+        self.assertEqual(self.evaluate()['decision'],'promote')
+        self.labels[day].pop('claim_final_next_checked_ms')
+        self.assertEqual(self.evaluate()['decision'],'hold')
 
     def test_mismatch(self):
         self.rows[0]["served"]="unexpected"

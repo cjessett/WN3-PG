@@ -4,7 +4,7 @@ import unittest
 from datetime import datetime
 from pathlib import Path
 
-from wn3pg.labels import iter_days
+from wn3pg.labels import iter_days, is_claim_final
 
 
 def bucket(*flights, checked="2026-07-05T00:00Z"):
@@ -96,3 +96,34 @@ class LabelsTest(unittest.TestCase):
         for bad in (flight("2026-01-01T19:00"), flight("2026-01-01T19:00Z", km=-1)):
             with self.assertRaises(ValueError):
                 self.read({"2026-01-01": bucket(bad), "2026-01-02": bucket()})
+
+
+    def test_late_claim_and_finalized_source_buckets(self):
+        d, next_d = "2026-01-01", "2026-01-02"
+        flight_row = flight("2026-01-02T01:00:00Z", routeType="FREE_TRIANGLE")
+        now = datetime.fromisoformat("2026-01-18T12:00Z")
+        day2 = {d: bucket(checked="2026-01-03T12:00Z"),
+                next_d: bucket(checked="2026-01-03T12:00Z")}
+        row, = self.read(day2)
+        self.assertEqual(row["triangle100"], 0)
+        self.assertFalse(is_claim_final(row,d,now))
+        day8 = {d: day2[d], next_d: bucket(flight_row,checked="2026-01-09T12:00Z")}
+        row, = self.read(day8)
+        self.assertEqual(row["triangle100"], 1)
+        self.assertFalse(is_claim_final(row,d,now))
+        final = {d: dict(bucket(checked="2026-01-16T08:00Z"),version=2,claimFinalized=True),
+                 next_d: dict(bucket(flight_row,checked="2026-01-17T08:00Z"),version=2,claimFinalized=True)}
+        row, = self.read(final)
+        self.assertTrue(is_claim_final(row,d,now))
+        self.assertEqual(row["triangle100"], 1)
+        # Failed/incomplete final reads leave ordinary checked stamps, never evidence.
+        incomplete = {d: final[d], next_d: day8[next_d]}
+        row, = self.read(incomplete)
+        self.assertFalse(is_claim_final(row,d,now))
+        # Authoritative correction replaces stale older duplicate instead of unioning it.
+        corrected = {d: final[d], next_d: dict(bucket(checked="2026-01-17T08:00Z"),
+                     version=2,claimFinalized=True)}
+        row, = self.read(day8, corrected)
+        self.assertTrue(is_claim_final(row,d,now))
+        self.assertEqual(row["triangle100"], 0)
+        self.assertEqual(row["flight_count"], 0)

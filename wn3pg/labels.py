@@ -26,6 +26,8 @@ from zoneinfo import ZoneInfo
 
 PACIFIC = ZoneInfo("America/Los_Angeles")
 SB_LAUNCHES = {"EJ Bowl", "Skyport", "VOR"}
+CLAIM_FINAL_DAYS = 15
+
 TRIANGLES = {"FREE_TRIANGLE", "FAI_TRIANGLE", "OUT_AND_RETURN", "OUT_RETURN"}
 
 
@@ -78,7 +80,9 @@ def _snapshots(directory):
                 continue
             if not isinstance(bucket.get("flights"), list):
                 raise ValueError(f"Invalid flights list in {path.name} on {key}")
-            yield date.fromisoformat(key), checked, bucket["flights"]
+            yield date.fromisoformat(key), checked, bucket["flights"], (
+                bucket.get("version") == 2 and bucket.get("claimFinalized") is True
+            )
 
 
 def _quantile(values, q):
@@ -111,11 +115,31 @@ def _summarize(day, flights):
     }
 
 
+def claim_cutoff_ms(day):
+    """Earliest conservative post-claim read, in epoch milliseconds."""
+    return datetime.combine(day + timedelta(days=CLAIM_FINAL_DAYS), time.min, PACIFIC).timestamp() * 1000
+
+
+def is_claim_final(label, day, now):
+    """Never infer claim closure from a calendar date or ordinary checked flag."""
+    day = date.fromisoformat(day)
+    for key, d in (("claim_final_checked_ms", day),
+                   ("claim_final_next_checked_ms", day + timedelta(days=1))):
+        stamp = label.get(key)
+        if (type(stamp) not in (int, float) or not math.isfinite(stamp)
+                or not claim_cutoff_ms(d) <= stamp <= now.timestamp() * 1000):
+            return False
+    return True
+
+
 def iter_days(directory):
     """Yield complete days in order. Time labels are fractional local minutes."""
     checked = {}
     records = {}
-    for day, stamp, rows in _snapshots(Path(directory)):
+    latest = {}
+    for day, stamp, rows, finalized in _snapshots(Path(directory)):
+        if day not in latest or stamp >= latest[day][0]:
+            latest[day] = (stamp, rows, finalized)
         checked[day] = max(checked.get(day, 0), stamp)
         for row in rows:
             key, flight = _parse(row, day)
@@ -129,5 +153,21 @@ def iter_days(directory):
     for day in sorted(checked):
         tomorrow = day + timedelta(days=1)
         end_ms = datetime.combine(tomorrow, time.min, PACIFIC).timestamp() * 1000
-        if min(checked[day], checked.get(tomorrow, 0)) >= end_ms:
+        # The archive has historically mixed local and UTC buckets. Require
+        # both authoritative post-window reads before using release labels.
+        # Use only the latest full snapshots, so deleted/corrected flights
+        # cannot be resurrected by stale duplicates from other snapshots.
+        pair = [(d, latest.get(d)) for d in (day, tomorrow)]
+        if all(s and s[2] and s[0] >= claim_cutoff_ms(d) for d, s in pair):
+            final_records = {}
+            for d, (stamp, rows, _) in sorted(pair, key=lambda item: item[1][0]):
+                for row in rows:
+                    key, flight = _parse(row, d)
+                    final_records[key] = (row["launch"], flight)
+            label = _summarize(day, [flight for launch, flight in final_records.values()
+                                     if launch in SB_LAUNCHES and flight.local.date() == day])
+            label["claim_final_checked_ms"] = latest[day][0]
+            label["claim_final_next_checked_ms"] = latest[tomorrow][0]
+            yield label
+        elif min(checked[day], checked.get(tomorrow, 0)) >= end_ms:
             yield _summarize(day, by_day[day])

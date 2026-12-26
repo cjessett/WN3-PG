@@ -2,7 +2,7 @@
 from datetime import UTC, datetime, timedelta
 import json
 from . import promotion, retrain
-from .labels import PACIFIC
+from .labels import PACIFIC, CLAIM_FINAL_DAYS, is_claim_final
 
 ROOT = retrain.ROOT + "/automatic"
 STATE = ROOT + "/state.json"
@@ -79,8 +79,9 @@ def apply(bucket, cache, slots, row):
 
 def evaluate(rows, labels, now, lead, slot, base, extension):
     frozen = datetime.fromisoformat(slot["frozen"])
-    # Allow a week for reports and corrections. Count absent dates, not just absent labels.
-    last = now.astimezone(PACIFIC).date()-timedelta(days=7)
+    # Adjacent UTC or local source buckets each need a successful day-15 read.
+    # Keep the most recent dates provisional; do not silently skip older gaps.
+    last = now.astimezone(PACIFIC).date()-timedelta(days=CLAIM_FINAL_DAYS+1)
     init = frozen.replace(hour=12,minute=0,second=0,microsecond=0)
     if init<=frozen:
         init += timedelta(days=1)
@@ -98,17 +99,21 @@ def evaluate(rows, labels, now, lead, slot, base, extension):
                 or r.get("served")!=slot.get("active",base)):
             continue
         matched.append(r)
+    unfinalized = sorted(d for d in expected if not is_claim_final(labels.get(d,{}),d,now))
+    final_labels = {d: labels[d] for d in expected if d not in unfinalized}
     meta = dict(slot,model=base,extension=extension)
-    result = promotion.report(matched,labels,meta)
+    result = promotion.report(matched,final_labels,meta)
     result["missing"] += len(expected)-len(matched)
     blockers = promotion.review(result["groups"],result["missing"])
+    if unfinalized:
+        blockers.append("missing finalized claim-window labels")
     for route in ("triangle","free"):
-        if not matched or any(route+"120" not in labels.get(r["target"],{}) for r in matched):
+        if not matched or any(route+"120" not in final_labels.get(r["target"],{}) for r in matched):
             blockers.append("missing 120 km labels")
             break
     else:
         extended = {d:dict(y,triangle100=y["triangle120"],free100=y["free120"])
-                    for d,y in labels.items() if "free120" in y and "triangle120" in y}
+                    for d,y in final_labels.items() if "free120" in y and "triangle120" in y}
         audit = promotion.report(matched,extended,meta)
         result["long_flights"] = audit["groups"]
         for group in audit["groups"].values():
@@ -119,6 +124,9 @@ def evaluate(rows, labels, now, lead, slot, base, extension):
                 elif b["hits"] < a["hits"] or (a["precision"] or 0) > (b["precision"] or 0):
                     blockers.append(route+" 120 km regression")
     result.update(expected=len(expected),blockers=blockers,
+                  unfinalized_labels=unfinalized,label_policy="claim-day15-plus-neighbor-v1",
+                  finalized_checks={d:[y["claim_final_checked_ms"],y["claim_final_next_checked_ms"]]
+                                    for d,y in sorted(final_labels.items())},
                   incumbent=slot.get("active",base),decision="hold" if blockers else "promote",
                   reason=", ".join(blockers) if blockers else "Paired gate passed")
     return result
@@ -157,6 +165,10 @@ def advance(bucket, rows, labels, now, info, latest):
                 slot["previous"] = slot.get("active")
                 slot["active"] = key
                 changed.append(o)
+            elif result["unfinalized_labels"]:
+                # Source may still be reconciling old claims. Keep the same frozen
+                # comparison until it has real labels; never omit pending dates.
+                continue
             elif (not result["missing"] and (not result["expected"]
                   or "insufficient events" in result["blockers"]
                   or any("missing 120 km events" in b for b in result["blockers"]))):
