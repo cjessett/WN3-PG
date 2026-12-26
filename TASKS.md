@@ -1,21 +1,25 @@
 # Santa Barbara forecast tasks
 
+[New contributor guide](readme.md) · [How it works](docs/how-it-works.md) · [Live reporting thread](https://github.com/cjessett/WN3-PG/issues/2)
+
+This board records past experiments and proposed work. Use the runbook for current operations and the reporting thread for actual promotion decisions. Model work belongs on branches based on work/sb-baseline. Reporting work branches from main.
+
 ## Automatic XC model updates
 
 [Outcome experiments](docs/outcome-replay.md) completed. No release candidate passed.
 
 [Wind upgrade replay](docs/wind-upgrade.md) completed. Production held due to five-day regression.
 
-[Parallel implementation plan](docs/automatic-retraining.md) • [R1–R6 automatic learning](docs/retraining-runbook.md) implemented and locally tested. Cloud activation, live verification and future evidence pending.
+[Parallel implementation plan](docs/automatic-retraining.md) • [R1–R6 automatic learning](docs/retraining-runbook.md) implemented and locally tested. The first automatic run and GitHub report succeeded. The weekly cadence and preliminary report fields depend on the deployed job version. Verify the next receipt before drawing conclusions about performance.
 
 [Record potential within Excellent](docs/automatic-retraining.md#record-potential-within-excellent) • [P1 archive benchmarks](docs/record-labels.md) implemented. [P2 exploratory replay](docs/record-features.md) complete. [P3 first benchmark](docs/record-replay.md) complete. [P4 private screen](docs/record-shadow.md) implemented. Cloud activation and prospective validation pending. Public badge held.
 
 
-See [lower-air selection, error audit and daily scoring](docs/daily-selection.md). Historical checks complete. Cloud activation and first live score verification pending.
+See [lower-air selection, error audit and daily scoring](docs/daily-selection.md). Historical checks and initial live scoring are complete. The selection notes include earlier deployment stages.
 
-The [model plan](readme.md) defines M1–M6. This board tracks implementation. A retrospective analysis can screen features. Only a forecast available at the issue time can count toward forecast skill.
+The [original model plan](https://github.com/cjessett/WN3-PG/blob/561d5d51687d9f89b77d9386198b90019f8608eb/readme.md) defines M1–M6. This board tracks implementation. A retrospective analysis can screen features. Only a forecast available at the issue time can count toward forecast skill.
 
-## Next parallel work
+## Historical research assignments
 
 Ten tasks are complete. See the [launch replay](docs/launch-replay.md), [track audit](docs/V2.md), [short-range check](docs/W3.md) and [private snapshot workflow](docs/W5.md). Four assignments can start independently.
 

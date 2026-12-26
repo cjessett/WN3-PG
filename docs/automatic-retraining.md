@@ -1,8 +1,8 @@
-# Santa Barbara XC model updates
+# Automatic learning design and record-day research
 
-Goal: learn from new flight days while keeping the current forecast available if training fails or evidence is weak. See the [automatic learning workflow](retraining-runbook.md) for implemented scope and remaining release checks.
+The R1–R6 sections preserve the original design, proposed filenames and task assignments. Implementation is complete. For current behavior use [How it works](how-it-works.md) and the [operations runbook](retraining-runbook.md). The separate [record-day research](#record-potential-within-excellent) remains experimental.
 
-## Start four independent branches
+## Original R1–R6 assignments
 
 Branch from work/sb-baseline. Use one branch per task, named work/retrain-r1 through work/retrain-r6. Claim a task by opening a draft PR with its ID. Each owner adds tests named tests/test_retrain_rN.py and reports fixtures used, test results and unresolved assumptions. Only R5 edits shared entry points. Use synthetic data in Git and keep real forecasts, flight records and artifacts private.
 
