@@ -36,3 +36,6 @@ class Report(unittest.TestCase):
         body=summary(self.state)
         for value in ('2026-12-23','2026-12-24','2026-12-25','| D+0 | 12 | 12 |','| Preliminary | 100 |'):
             self.assertIn(value,body)
+        m['xc60_ap']=0.456
+        self.state['receipt']['weekly_metrics']={'0':{'final':{'base':m,'weekly':m}}}
+        self.assertIn('| D+0 | final | 12 | weekly | 0.456 |',summary(self.state))

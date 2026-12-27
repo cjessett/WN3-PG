@@ -73,6 +73,22 @@ def summary(state):
         lines+=['','Hits/events (false alerts). Base is the incumbent.','',
                 '| Lead | Status | km | Model | Triangle | One way | Route accuracy | Launch MAE, min |',
                 '|---|---|---|---|---|---|---|---|',*details]
+    if 'weekly_metrics' in r:
+        lines+=['','### Weekly KNN comparison',
+                'Each date compares the then-current weekly build with the forecast actually served. These results are monitoring only.']
+        if not r['weekly_metrics']:
+            lines.append('Waiting for eligible paired forecasts.')
+        else:
+            lines+=['','| Lead | Status | Days | Model | XC60 average precision | Triangle 100 km hits/events (false alerts) | One way 100 km hits/events (false alerts) |',
+                    '|---|---|---:|---|---|---|---|']
+        for lead,phases in sorted(r['weekly_metrics'].items()):
+            for phase,models in phases.items():
+                for name,m in models.items():
+                    ap='—' if m['xc60_ap'] is None else f"{m['xc60_ap']:.3f}"
+                    counts=[f"{v['hits']}/{v['events']} ({v['false_alerts']})" for v in (m['triangle'],m['free'])]
+                    lines.append(f"| D+{int(lead)} | {phase} | {int(m['days'])} | {name} | {ap} | {counts[0]} | {counts[1]} |")
+    if r.get('weekly_error'):
+        lines.append('Weekly KNN comparison unavailable. Check private training records.')
     return '\n'.join(lines)
 
 
