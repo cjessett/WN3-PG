@@ -77,6 +77,50 @@ def apply(bucket, cache, slots, row):
             print("Rejected shadow artifact",type(exc).__name__)
 
 
+    # Track the update strategy separately from the fixed release candidate.
+    weekly = slot.get("weekly")
+    if weekly and row["served"] == slot.get("active",row["model"]):
+        try:
+            frozen = slot["weekly_frozen"]
+            init = datetime.fromisoformat(row["init"])
+            if init.hour != 12 or datetime.fromisoformat(frozen) >= init:
+                return
+            shadow = row.get("challenger",{})
+            prediction = shadow["forecast"] if shadow.get("id")==weekly else score(weekly)
+            issued = datetime.now(UTC)
+            if init <= issued < datetime.fromisoformat(row["cutoff"]):
+                row["weekly"] = dict(id=weekly,frozen=frozen,issued=issued.isoformat(),
+                                     forecast=prediction)
+        except Exception as exc:
+            print("Weekly comparison unavailable",type(exc).__name__)
+
+
+def weekly_metrics(rows, labels, now, base, extension):
+    """Score the sequence of weekly versions against what actually went live."""
+    groups = {}
+    for row in rows:
+        pair = row.get("weekly")
+        day = row["target"]
+        if not pair or retrain.eligible(row,now,base,extension) or day not in labels:
+            continue
+        init = datetime.fromisoformat(row["init"])
+        issued = datetime.fromisoformat(pair["issued"])
+        if not (datetime.fromisoformat(pair["frozen"]) < init <= issued <= now
+                and issued < datetime.fromisoformat(row["cutoff"])):
+            continue
+        age = (now.astimezone(PACIFIC).date()-datetime.fromisoformat(day).date()).days
+        if age >= CLAIM_FINAL_DAYS+1 and not is_claim_final(labels[day],day,now):
+            continue
+        phase = "final" if age >= CLAIM_FINAL_DAYS+1 else "preliminary"
+        sample = groups.setdefault(str(row["offset"]),{}).setdefault(phase,{})
+        if day in sample:
+            raise ValueError("Duplicate weekly forecast")
+        sample[day] = dict(label=labels[day],base=row["public"],weekly=pair["forecast"])
+    return {lead:{phase:{side:promotion.stats(list(sample.values()),side)
+                         for side in ("base","weekly")} for phase,sample in phases.items()}
+            for lead,phases in groups.items()}
+
+
 def evaluate(rows, labels, now, lead, slot, base, extension):
     frozen = datetime.fromisoformat(slot["frozen"])
     # Adjacent UTC or local source buckets each need a successful day-15 read.
@@ -187,6 +231,18 @@ def advance(bucket, rows, labels, now, info, latest):
             o in (2,4,6) and str(o-1) in latest and str(o+1) in latest)
         if staged and staged!=slot.get("active") and supported:
             slot.update(candidate=staged,frozen=datetime.now(UTC).isoformat())
+    # Refresh even when the fixed challenger is held for insufficient events.
+    # Never switch public models on the strength of this diagnostic.
+    if staged:
+        frozen = datetime.now(UTC).isoformat()
+        for lead,slot in leads.items():
+            o = int(lead)
+            if lead in latest or (o in (2,4,6) and str(o-1) in latest and str(o+1) in latest):
+                slot.update(weekly=staged,weekly_frozen=frozen)
+    try:
+        info["weekly_metrics"] = weekly_metrics(rows,labels,now,info["model"],info["extension"])
+    except (ValueError,KeyError,TypeError) as exc:
+        info["weekly_error"] = type(exc).__name__
     info.update(decision="promote" if changed else "hold",promoted=changed,
                 comparisons=decisions,policy=POLICY)
     new = dict(identity,leads=leads,run=info["run"],receipt=info)

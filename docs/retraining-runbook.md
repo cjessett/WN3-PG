@@ -87,3 +87,5 @@ The receipt is private. Share only aggregate results. Check these fields when a 
 The report identifies the newly trained candidate separately from each evaluated candidate in comparisons. Check blockers, missing dates, group metrics and promoted leads. No eligible rows means no new model. A rerun in the same Pacific weekly window returns the stored decision.
 
 Pause future evaluations with `gcloud scheduler jobs pause wn3pg-monthly --location=us-east1 --project=wn3-forecast-518402`. To revert one lead, use the current generation from above with the job's Python dependencies and authorized storage access. For example, `python -m wn3pg.learning --rollback 3 --generation GENERATION` reverts day 3 starting with the next unpinned cycle. It pauses further automatic releases. To return all leads to the original model, deploy both jobs with AUTO_LEARN=0 via `bash scripts/update-cycles.sh` and `bash scripts/start-monthly.sh`. This is the private-comparison-only mode. Do not delete archived forecasts or models.
+
+See [weekly KNN comparisons and historical results](weekly-replay.md).
