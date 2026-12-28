@@ -87,6 +87,17 @@ def summary(state):
                     ap='—' if m['xc60_ap'] is None else f"{m['xc60_ap']:.3f}"
                     counts=[f"{v['hits']}/{v['events']} ({v['false_alerts']})" for v in (m['triangle'],m['free'])]
                     lines.append(f"| D+{int(lead)} | {phase} | {int(m['days'])} | {name} | {ap} | {counts[0]} | {counts[1]} |")
+    if r.get('regional'):
+        lines+=['','### Regional XC trial · monitoring only',
+                'Average precision for 60 XContest points on finalized dates. The hybrid averages the raw WN3 score with regional KNN. No automatic promotions.',
+                '', '| Lead | Training dates | Build | Paired dates | Events | Served | WN3 raw | Regional | Hybrid |',
+                '|---|---:|---|---:|---:|---:|---:|---:|---:|']
+        for lead,m in sorted(r['regional'].items()):
+            values=['—' if m[k] is None else f"{float(m[k]):.3f}" for k in ('public','raw','regional','hybrid')]
+            status='Ready' if m['ready'] else 'Collecting'
+            lines.append(f"| D+{int(lead)} | {int(m['training'])} | {status} | {int(m['days'])} | {int(m['events'])} | "+' | '.join(values)+' |')
+    if r.get('regional_error'):
+        lines.append('Regional trial unavailable. Check Cloud Run logs.')
     if r.get('weekly_error'):
         lines.append('Weekly KNN comparison unavailable. Check private training records.')
     return '\n'.join(lines)

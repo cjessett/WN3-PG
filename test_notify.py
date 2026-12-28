@@ -24,6 +24,11 @@ class Report(unittest.TestCase):
         self.state.update(paused=True,run='biweekly-2026-12-20')
         self.assertEqual(len(list(events(self.state,self.now,lambda p:None,set()))),3)
 
+    def test_regional(self):
+        self.state['receipt']['regional']={'2':dict(training=33,ready=True,days=6,events=1,
+            public=.5,raw=.5,regional=.4,hybrid=.6)}
+        self.assertIn('| D+2 | 33 | Ready | 6 | 1 | 0.500 | 0.500 | 0.400 | 0.600 |',summary(self.state))
+
     def test_metrics(self):
         score=dict(hits=2,events=3,false_alerts=1)
         m=dict(days=12,triangle=score,free=score,route_accuracy=.8,launch_mae=None)
