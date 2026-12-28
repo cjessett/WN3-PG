@@ -1,2 +1,2 @@
 -r requirements.txt
-eccodes==2.50.2
+eccodes==2.51.0

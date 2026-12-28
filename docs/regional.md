@@ -1,5 +1,7 @@
 # Short-range XC experiment
 
+See [the six-year HRRR comparison](expanded-hrrr.md) for the expanded weather inputs, independent training and matched WN3 results.
+
 The longer replay compares HRRR with WN3. A separate optional weekly trial compares a three-location HRRR/RRFS model with the forecasts served by Ridgecast. Neither can promote regional predictions.
 
 ## Extended HRRR test
