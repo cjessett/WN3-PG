@@ -5,3 +5,5 @@ scipy==1.17.0
 pyproj==3.8.0
 blosc==1.11.4
 -r requirements-history.txt
+requests>=2.32,<3
+numcodecs>=0.14,<1

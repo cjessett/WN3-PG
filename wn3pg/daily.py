@@ -273,3 +273,9 @@ def main():
 
 if __name__=="__main__":
     main()
+    if os.getenv("REGIONAL_ARCHIVE")=="1":
+        try:
+            from .regional import archive_recent
+            archive_recent(cloud_cache.bucket(),datetime.now(UTC))
+        except Exception as exc:
+            print("Regional collection unavailable",type(exc).__name__)

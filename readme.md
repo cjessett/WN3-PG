@@ -7,6 +7,7 @@ This branch runs the Santa Barbara XC potential forecast shown on [Ridgecast](ht
 | I want to… | Open |
 |---|---|
 | Understand the forecast, inputs and model | [How the forecast works](docs/how-it-works.md) |
+| Review HRRR and RRFS forecast collection and results | [Short-range XC experiment](docs/regional.md) |
 | Run tests or contribute | [Local development](#local-development) and [task board](TASKS.md) |
 | Check a training run, deploy a change or roll back | [Cloud Run operations](docs/retraining-runbook.md) |
 | Read the latest challenger results | [Report thread](https://github.com/cjessett/WN3-PG/issues/2) and [report glossary](https://github.com/cjessett/WN3-PG/blob/main/docs/notifications.md) |
