@@ -65,7 +65,20 @@ if [[ "$mode" == gaps || "$mode" == gaps-status || "$mode" == gaps-logs ]]; then
   prefix=gaps-
   mode=${mode#gaps-}
 fi
+if [[ "$mode" == d2 || "$mode" == d2-status || "$mode" == d2-logs ]]; then
+  job=wn3pg-d2
+  prefix=d2-
+  mode=${mode#d2-}
+fi
 case "$mode" in
+  d2)
+    [[ $# == 1 ]] || exit 2
+    mode=cloud-build
+    finish=yes
+    limit=3600
+    timeout=43200
+    args=(--command=python --args=-m,wn3pg.regional_d2)
+    ;;
   monthly)
     [[ $# == 1 ]] || exit 2
     job=wn3pg-monthly
@@ -120,12 +133,25 @@ case "$mode" in
   *) echo 'Usage: bash scripts/cloud-pilot.sh [run|cloud-build|status|logs|results|backfill|backfill-status|backfill-logs|corridor [finish]|corridor-status|corridor-logs|west [finish]|west-status|west-logs|synoptic [finish]|synoptic-status|synoptic-logs|wn2 [finish]|wn2-status|wn2-logs|members [finish]|members-status|members-logs|lower|lower-status|lower-logs|lowair [finish]|lowair-status|lowair-logs|monthly|daily|daily-status|daily-logs|gaps [finish]|gaps-status|gaps-logs]' >&2; exit 2 ;;
 esac
 if [[ "$finish" == yes ]]; then
+  if [[ "$job" == wn3pg-d2 ]]; then
+    # The first deployment has no executions list yet. Check existing jobs,
+    # including the original gaps job which writes the same immutable inputs.
+    jobs=$(gcloud run jobs list "${flags[@]}" --format='value(metadata.name)')
+    for existing in wn3pg-gaps wn3pg-d2; do
+      if grep -Fxq "$existing" <<<"$jobs"; then
+        running=$(gcloud run jobs executions list --job="$existing" "${flags[@]}" --format=json --limit=5 |
+          python3 -c 'import sys,json; print(sum(not x.get("status",x).get("completionTime") for x in json.load(sys.stdin)))')
+        if ((running)); then echo "$existing already running" >&2; exit 2; fi
+      fi
+    done
+  else
   gcloud run jobs executions list --job="$job" "${flags[@]}" --format=json | python3 -c '
 import json,sys
 for run in json.load(sys.stdin):
     status = run.get("status", run)
     if not status.get("completionTime"):
         sys.exit("Job may already be running. Check execution status first.")'
+  fi
 fi
 echo "Checking $project and private storage in $region"
 number=$(gcloud projects describe "$project" --format='value(projectNumber)')
@@ -148,6 +174,10 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/build/wn3pg/reference" "$tmp/seed"
 cp cloud/Dockerfile requirements-history.txt "$tmp/build/"
 cp wn3pg/{__init__,history,lower,regional,regional_shadow,regional_features,daily,monthly,learning,promotion,registry,retrain,record_shadow,outlook,operations,labels,hrrr,wn3,pilot,backfill,corridor,synoptic,wn2,wn2_range,wn2_probe,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
+if [[ "$job" == wn3pg-d2 ]]; then
+  cp wn3pg/{regional_d2,regional_compare,regional_replay,record_replay,record_features,record_labels,weekly_replay}.py "$tmp/build/wn3pg/"
+  printf '\nscikit-learn==1.8.0\n' >> "$tmp/build/requirements-history.txt"
+fi
 cp wn3pg/reference/*.json "$tmp/build/wn3pg/reference/"
 chmod -R a+rX "$tmp/build"
 personal=$(gcloud run jobs describe ridgecast-wn3 "${flags[@]}" --format=json | python3 -c '

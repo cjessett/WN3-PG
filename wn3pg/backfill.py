@@ -53,7 +53,9 @@ def gap_targets():
                     yield f"{day}-d{lead}.json",day,lead
 
 
-def run(bucket, limit=20, *, route=False, west=False, upper_only=False, members=False, lowair=False, gaps=False):
+def run(bucket, limit=20, *, route=False, west=False, upper_only=False, members=False, lowair=False, gaps=False, d2_only=False):
+    if d2_only and not gaps:
+        raise ValueError("D+2 requires gap mode")
     route = route or gaps
     upper_only = upper_only or members or lowair
     route = route or west or upper_only
@@ -95,8 +97,11 @@ def run(bucket, limit=20, *, route=False, west=False, upper_only=False, members=
         and row[0] + ".missing" not in known
     ]
     if gaps:
-        pending = [r for r in gap_targets() if r[0] not in known and r[0]+".missing" not in known]
-        if limit == 3600 and sum(n in known for n,_,_ in gap_targets())<20:
+        pending = [r for r in gap_targets() if (not d2_only or r[2]==2)
+                   and r[0] not in known and r[0]+".missing" not in known]
+        if d2_only and limit==3600 and sum(n in known for n,_,o in gap_targets() if o==2)<7:
+            raise RuntimeError("Expected seven D+2 pilot records")
+        if not d2_only and limit == 3600 and sum(n in known for n,_,_ in gap_targets())<20:
             raise RuntimeError("Run a successful gaps pilot first")
     if limit == 3200 and len(pending) > limit:
         raise RuntimeError(

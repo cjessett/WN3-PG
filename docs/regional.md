@@ -30,7 +30,13 @@ In Cloud Shell on this branch, run `bash scripts/start-regional.sh` once. It upd
 
 The private trial follows the December pilot below, using the regional KNN and an equal blend with the original raw WN3 neighbor score. Its regional predictors differ from the historical NOAA six-point model above. If either required run is missing it skips that comparison. WN3 forecasts remain available independently.
 
-For direct D+2, follow setup with `bash scripts/compare-d2.sh`. It reads the existing private gaps archive, reuses ~/wn3-d2.zip if present, prints the Ridgecast revision and outputs the aggregate RRFS comparison for November 20–December 19. The flight snapshot is current and can differ from the original pilot. No archive upload is needed. Locally, pass --d2 PATH to regional_replay for the equivalent test.
+## Direct D+2 without changing production
+
+Run `bash scripts/cloud-pilot.sh d2` from Cloud Shell. After Cloud Build and job submission, Cloud Run continues independently. Use `bash scripts/cloud-pilot.sh d2-status` and `bash scripts/cloud-pilot.sh d2-logs`. Look for the Direct D+2 aggregate or read the private report path printed on submission.
+
+This standalone job checks for the seven original D+2 pilot records and fills only missing D+2 dates among 716 eligible cycles. It uses the existing private weather reader and incurs build, compute, storage and potential weather access charges. It skips cached inputs and previously marked unavailable cycles. It never runs the gap library installer or changes live predictions. Unlike gaps finish, it leaves D+4 and D+6 alone. No regional job deployment is required.
+
+The comparison uses RRFS and WN3 12 UTC forecasts for November 20 through December 19, 2026. The flight snapshot is current and may differ from the earlier pilot. The job requires all 30 matched target dates before reporting. A seven-day ZIP alone cannot establish a direct baseline. If the complete cloud archive and regional seed already exist, `bash scripts/compare-d2.sh` can also run locally in Cloud Shell and refresh an incomplete ZIP.
 
 
 ## Collect forecasts
