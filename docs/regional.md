@@ -1,10 +1,41 @@
 # Short-range XC experiment
 
-This is an offline comparison. The scheduled collector stores forecasts privately. It never publishes regional scores, fits a live model or changes the WN3 promotion rules.
+The longer replay compares HRRR with WN3. A separate optional weekly trial compares a three-location HRRR/RRFS model with the forecasts served by Ridgecast. Neither can promote regional predictions.
+
+## Extended HRRR test
+
+We requested 1,453 NOAA 12 UTC initializations between January 2021 and December 19, 2026, covering October–May plus September 30 for October 1 forecasts. Of those, 1,449 were usable. Missing runs were January 6 and April 27, 2022, September 30, 2024 and December 1, 2026. No analysis values were substituted.
+
+Run `python -m wn3pg.regional_compare data/regional out/rawday.json ../ridgecast-data` after filling the NOAA archive. The private WN3 file supplies the original forecast vectors. Labels use Ridgecast snapshot 8534f90. The evaluation uses January–May 2025 and October 2025–May 2026, excluding the later 30-day December pilot. Each fold fits on earlier target dates only, leaving 16 days for uploads before the first test initialization. Historical labels may include later corrections. Each lead covers all 380 eligible dates with 38 XC60 positives. The two horizons share dates.
+
+| Lead | WN3 percentile | HRRR percentile | Joint percentile | WN3 raw | Mean of raw scores |
+|---|---:|---:|---:|---:|---:|
+| D+0 | .4758 | .3895 | .4630 | .4781 | .5112 |
+| D+1 | .4433 | .3144 | .4862 | .4640 | .4687 |
+
+All scores are average precision for days with a flight scoring at least 60 XContest points. The HRRR library starts in 2021 and uses wind at 850 hPa and boundary layer depth from Santa Barbara, Montecito, Carpinteria, Casitas, Ojai and Fillmore. The WN3 replay starts in 2024. The joint model appends HRRR features to the two route-specific WN3 input vectors on matching training dates. The mean instead averages two independent uncalibrated neighbor scores. Compare that mean against raw WN3. Calendar-week resampling (1,000 paired draws) gave 95% intervals for the mean minus raw WN3 of −.087 to +.157 at D+0 and −.105 to +.114 at D+1. Joint minus WN3 percentile intervals also spanned zero at both leads.
+
+| Lead and model | Triangle 100 km hits / false alerts | One-way 100 km hits / false alerts | Earliest launch MAE |
+|---|---:|---:|---:|
+| D+0 WN3 | 2 / 8 | 3 / 18 | 52.5 min |
+| D+0 joint | 2 / 13 | 4 / 8 | 53.4 min |
+| D+1 WN3 | 3 / 21 | 3 / 13 | 50.1 min |
+| D+1 joint | 3 / 14 | 2 / 13 | 51.3 min |
+
+Seven triangle and ten one-way events occurred. Alerts use the existing 90th-percentile rule. Launch error compares the lower estimate with the 10th percentile of recorded launch times where all models returned a window (133 and 130 days respectively). Keep WN3 in production. These are rebuilt historical models, not archived live predictions.
+
+## Enable private weekly comparisons
+
+In Cloud Shell on this branch, run `bash scripts/start-regional.sh` once. It updates the two existing jobs, keeps WN3 automatic learning enabled, and seeds up to 76 archived 12 UTC forecasts per model. Existing schedules are unchanged. This uses Cloud Build and private storage. For later manual redeploys use REGIONAL_SHADOW=1 for both jobs. A weekly build requires 30 eligible training dates, at least three positives and three negatives, and excludes the latest 16 days. Daily predictions must use a build frozen before initialization and be recorded within six hours of initialization before the forecast cutoff. The weekly GitHub report includes only aggregate scores on finalized pairs. No new regional model is served.
+
+The private trial follows the December pilot below, using the regional KNN and an equal blend with the original raw WN3 neighbor score. Its regional predictors differ from the historical NOAA six-point model above. If either required run is missing it skips that comparison. WN3 forecasts remain available independently.
+
+For direct D+2, follow setup with `bash scripts/compare-d2.sh`. It reads the existing private gaps archive, reuses ~/wn3-d2.zip if present, prints the Ridgecast revision and outputs the aggregate RRFS comparison for November 20–December 19. The flight snapshot is current and can differ from the original pilot. No archive upload is needed. Locally, pass --d2 PATH to regional_replay for the equivalent test.
+
 
 ## Collect forecasts
 
-On work/sb-baseline, deploy the existing daily job with `AUTO_LEARN=1 bash scripts/cloud-pilot.sh daily`. Its existing schedule is sufficient. After the WN3 job returns normally, the collector checks the two most recent 12 UTC cycles at least four hours old. Missing runs retry on subsequent executions. Check Cloud Run logs for Regional saved, cached or missing messages. Each cycle writes once beneath `gs://wn3-forecast-518402-ridgecast-wn3/wn3pg/regional/v1/{hrrr,rrfs}/YYYY-MM-DD.json`. If WN3 fails before returning, collection waits for the next execution. Archive time is not proof of forecast availability at launch.
+On work/sb-baseline, for collection alone deploy the existing daily job with `AUTO_LEARN=1 bash scripts/cloud-pilot.sh daily`. Its existing schedule is sufficient. After the WN3 job returns normally, the collector checks the two most recent 12 UTC cycles at least four hours old (three hours with the weekly trial enabled). Missing runs retry on subsequent executions. Check Cloud Run logs for Regional saved, cached or missing messages. Each cycle writes once beneath `gs://wn3-forecast-518402-ridgecast-wn3/wn3pg/regional/v1/{hrrr,rrfs}/YYYY-MM-DD.json`. If WN3 fails before returning, collection waits for the next execution. Archive time is not proof of forecast availability at launch.
 
 From an environment with requirements.txt installed, restore available private data and fill gaps as needed.
 
@@ -37,4 +68,4 @@ The sample contains 82 HRRR and 76 RRFS runs from September 29 to December 19. R
 
 A separate seven-feature HRRR experiment uses only ridge 850 hPa wind and boundary layer depth. NOAA sample dates were the 5th and 19th of October–May calendar months in 2021–25 plus January 15 in 2021 and 2024 and December 6 in 2026. The latter was a cross-check only. The two sources agreed at 11 AM Pacific on Dec 6 to within one degree and two meters. This is a sample, not a continuous five-year backfill.
 
-Next steps are expanding historical coverage, obtaining a matching D+2 archive, testing launch time and rare-event false alarms on independent dates, then prospective shadow scoring. The existing weekly WN3 trainer does not consume these files.
+The regional comparison remains separate from WN3 release decisions.

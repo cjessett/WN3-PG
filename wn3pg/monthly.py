@@ -96,6 +96,13 @@ def run(bucket, now, revision, code):
             registry.switch(bucket,0,info)
     if automatic:
         from . import learning
+        if os.getenv('REGIONAL_SHADOW')=='1':
+            try:
+                from .regional_shadow import weekly
+                info['regional']=weekly(bucket,outcomes,now,run_id)
+            except Exception as exc:
+                info['regional_error']=type(exc).__name__
+                print('Regional trial unavailable',type(exc).__name__)
         info = learning.advance(bucket,rows,outcomes,now,info,
                                 retrain.unpack(raw,candidate) if raw else {})
     retrain.save_once(bucket,report.name,retrain.encode(info))

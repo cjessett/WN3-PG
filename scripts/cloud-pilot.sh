@@ -147,7 +147,7 @@ trap 'rm -rf "$tmp"' EXIT
 # Copy only the known pilot files. No local secrets, tracks or weather enter the build.
 mkdir -p "$tmp/build/wn3pg/reference" "$tmp/seed"
 cp cloud/Dockerfile requirements-history.txt "$tmp/build/"
-cp wn3pg/{__init__,history,lower,regional,daily,monthly,learning,promotion,registry,retrain,record_shadow,outlook,operations,labels,hrrr,wn3,pilot,backfill,corridor,synoptic,wn2,wn2_range,wn2_probe,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
+cp wn3pg/{__init__,history,lower,regional,regional_shadow,regional_features,daily,monthly,learning,promotion,registry,retrain,record_shadow,outlook,operations,labels,hrrr,wn3,pilot,backfill,corridor,synoptic,wn2,wn2_range,wn2_probe,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
 cp wn3pg/reference/*.json "$tmp/build/wn3pg/reference/"
 chmod -R a+rX "$tmp/build"
 personal=$(gcloud run jobs describe ridgecast-wn3 "${flags[@]}" --format=json | python3 -c '
@@ -177,7 +177,7 @@ if [[ "$job" == wn3pg-monthly ]]; then
   env="OPENBLAS_NUM_THREADS=1,CODE_REV=$(git rev-parse HEAD),STAGE_PRIVATE=${STAGE_PRIVATE:-0}"
 fi
 if [[ "$job" == wn3pg-daily || "$job" == wn3pg-monthly ]]; then
-  env+=",AUTO_LEARN=${AUTO_LEARN:-0}"
+  env+=",AUTO_LEARN=${AUTO_LEARN:-0},REGIONAL_SHADOW=${REGIONAL_SHADOW:-0}"
 fi
 if [[ "$job" == wn3pg-daily ]]; then env+=",REGIONAL_ARCHIVE=1"; fi
 tag=$(find "$tmp/build" -type f -print0 | sort -z | xargs -0 cat | sha256sum | cut -c1-16)

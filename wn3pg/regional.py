@@ -80,7 +80,8 @@ def collect(day,model,root=None,bucket=None):
 
 def archive_recent(bucket,now):
     # Allow publication latency, then retry missing runs on future executions.
-    end=(now.astimezone(UTC)-timedelta(hours=16)).date()
+    delay=15 if os.getenv('REGIONAL_SHADOW')=='1' else 16
+    end=(now.astimezone(UTC)-timedelta(hours=delay)).date()
     for age in (0,1):
         day=end-timedelta(days=age)
         for model in LIMIT:

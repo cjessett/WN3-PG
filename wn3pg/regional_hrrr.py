@@ -69,7 +69,7 @@ if __name__=='__main__':
     attempted=failed=0
     for i in range((args.end-args.start).days+1):
         day=args.start+timedelta(days=i)
-        if 6<=day.month<=9 or attempted>=args.limit:
+        if (6<=day.month<=9 and (day.month,day.day)!=(9,30)) or attempted>=args.limit:
             continue
         try:
             if save(args.root,day)=='saved':

@@ -12,43 +12,10 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .labels import iter_days
+from .regional_features import vectors
 from .record_replay import fold, estimate
 
 TARGETS=('xc60','triangle100','free100')
-
-
-def wind(u,v,pbl):
-    speed=np.hypot(u,v)
-    return [u.mean(),v.mean(),speed.mean(),speed[-3:].mean()-speed[:3].mean(),
-            (speed<4.4704).mean(),pbl.max(),pbl[4]-pbl[1]]
-
-
-def components(x,level):
-    a=np.deg2rad(x['wind_direction_'+level])
-    return -x['wind_speed_'+level]*np.sin(a),-x['wind_speed_'+level]*np.cos(a)
-
-
-def vectors(run,target):
-    if 'days' in run:
-        x=run['days'][target]
-        return wind(*(np.asarray(x[k])[:,0] for k in ('u850','v850','pbl'))),[]
-    points={k:{name:np.asarray(a) for name,a in r['days'][target].items()}
-            for k,r in run['sites'].items()}
-    ridge=points['ridge']
-    core=wind(*components(ridge,'850hPa'),ridge['boundary_layer_height'])
-    extra=[]
-    for x in points.values():
-        u,v=components(x,'10m')
-        speed=np.hypot(u,v)
-        height=x['geopotential_height_850hPa']
-        extra.extend([u.mean(),v.mean(),((v>abs(u)) & (speed<4.4704)).mean(),
-                      ((u>abs(v)) & (speed<2.68224)).mean(),
-                      v[-3:].mean()-v[:3].mean(),x['cloud_cover_low'].mean(),
-                      x['shortwave_radiation'].mean(),x['boundary_layer_height'].max(),
-                      (x['temperature_2m']-x['dew_point_2m']).mean(),
-                      (x['temperature_2m']-x['temperature_850hPa']).mean(),
-                      height.mean()])
-    return core,core+extra
 
 
 def load(root,model,lead):
@@ -80,6 +47,14 @@ def fit(data,labels,train,test,target):
 def replay(root,group,labels,lead,start,end):
     # Leave 16 days for claims before the first held-out initialization.
     cutoff=str(start-timedelta(days=16+lead))
+    if lead==2 and group:
+        # Match operations.aligned's exclusions for gaps in Ridgecast coverage.
+        group=[r for r in group if r[0]['date'] in labels and not (
+            '2024-12-25'<=r[0]['date']<'2025-01-01' or
+            '2025-02-22'<=r[0]['date']<'2025-03-01' or
+            '2025-12-25'<=r[0]['date']<'2026-01-01')]
+        if not group:
+            raise ValueError('No direct D+2 labels')
     hr,rr,old=[load(root,m,lead) for m in ('hrrr','rrfs','hrrr-noaa')]
     paired=sorted(rr.keys() & labels.keys() & (hr.keys() if lead<2 else rr.keys()))
     dates=[r[0]['date'] for r in group]
@@ -94,7 +69,7 @@ def replay(root,group,labels,lead,start,end):
     n=sum(d<cutoff for d in dates)
     if dates and n<15:
         raise ValueError('Insufficient WN3 training history')
-    xs=fold(group,n) if group else {}
+    xs=fold(group,n,direct=lead==2 and len(group[0])==3) if group else {}
     y=np.array([labels[d]['xc60'] for d in dates[:n]])
     # Same two KNN libraries and leave-one-out percentile ranks as the WN3 replay.
     from .outlook import nearest
@@ -143,8 +118,12 @@ if __name__=='__main__':
     p.add_argument('ridgecast')
     p.add_argument('start',type=date.fromisoformat)
     p.add_argument('end',type=date.fromisoformat)
+    p.add_argument('--d2',type=Path,help='Private wn3-d2.zip of gap vectors')
     args=p.parse_args()
     groups=json.loads(args.wn3.read_text())
+    if args.d2:
+        from .regional_compare import gap_group
+        groups['2']=gap_group(args.d2)
     labels={r['date']:r for r in iter_days(args.ridgecast)}
     print(json.dumps({lead:replay(args.root,groups.get(str(lead),[]),labels,lead,args.start,args.end)
                       for lead in range(4)},indent=2,allow_nan=False))

@@ -22,7 +22,7 @@ def local_vector(row):
     return x[:18] + [x[21]] + x[23:26] + [x[29]] + low
 
 
-def fold(group, n):
+def fold(group, n, *, direct=False):
     """Recompute seasonal 500 hPa anomalies using training dates only."""
     phase = np.array([date.fromisoformat(r[0]["date"]).timetuple().tm_yday-1
                       for r in group]) * (2*np.pi/365.2425)
@@ -32,7 +32,7 @@ def fold(group, n):
     for j, key in enumerate(keys):
         if key.startswith("z500_"):
             syn[:, j] -= basis @ np.linalg.lstsq(basis[:n], syn[:n, j], rcond=None)[0]
-    x = np.array([local_vector(r) for r in group])
+    x = np.array([r[1] if direct else local_vector(r) for r in group])
     return {"triangle100": x, "free100": np.column_stack([x[:, :23], syn, x[:, 23:]])}
 
 
