@@ -44,3 +44,13 @@ class Report(unittest.TestCase):
         m['xc60_ap']=0.456
         self.state['receipt']['weekly_metrics']={'0':{'final':{'base':m,'weekly':m}}}
         self.assertIn('| D+0 | final | 12 | weekly | 0.456 |',summary(self.state))
+
+class PublicationCheck(unittest.TestCase):
+    def test_missing_late_and_recent(self):
+        from check_publication import check
+        now=datetime(2026,12,29,3,tzinfo=timezone.utc)
+        with self.assertRaises(SystemExit):
+            check(now,lambda path:['2026-12-28'] if '/06Z/' in path else None)
+        check(now,lambda path:['2026-12-29'] if path=='daily/v2/2026-12-28/published.json' else None)
+        check(now,lambda path:['2026-12-29'] if '/00Z/' in path else None)
+        check(now.replace(month=7),lambda path:self.fail(path))

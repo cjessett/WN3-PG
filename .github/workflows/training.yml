@@ -23,3 +23,5 @@ jobs:
       - run: python3 notify.py
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Check recent XC publication
+        run: python3 check_publication.py
