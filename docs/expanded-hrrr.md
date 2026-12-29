@@ -96,3 +96,40 @@ Each neighbor result is a 50/50 blend with raw WN3. The weighted distance triple
 The two 30-neighbor results were selected after comparing 18 configurations per lead. The 15-neighbor route variant had paired 95% intervals of −.049 to +.089 today and −.078 to +.144 tomorrow versus the respective controls. Test on new dates before deployment.
 
 Separately, the existing Casitas ridge cell had 3,685 ft model terrain on December 6. The probe samples one grid cell south at x=235, y=458 (2,187 ft terrain), verifies that 925 and 900 hPa bracket 3,000 ft above sea level and interpolates the horizontal wind. The 12 UTC forecast had a westward component of 7.29 mph at 3 PM and 6.99 mph at 4 PM Pacific. These are forecast components for a neighboring cell. No actual pilot position or measured wind is implied. The 3,000 ft probe is excluded from the experiment above.
+
+## Private neighbor validation and deployment
+
+From a checkout of work/sb-baseline, use the same private inputs and flight snapshot as above.
+
+```bash
+python -m wn3pg.validate_route data/regional out/rawday.json ../ridgecast-data out/route
+python -m wn3pg.route_levels data/regional
+python -m wn3pg.route_audit data/regional ../ridgecast-data
+```
+
+The first command evaluates each outer test season after selecting among four feature sets and six neighbor counts. Inner predictions come from April–May and October 1–December 14, 2024 plus the first outer season when scoring the second. Each training cutoff and inner selection excludes the most recent 16 days before the test initialization. The enhanced variant adds lapse and heat along the route, the weakest lapse across the corridor, late lapse change and late cloud cover. This is a retrospective check on previously explored seasons. The flight archive may include corrections.
+
+| Lead | Raw control AP | Route 30 | Standard 30 | Enhanced 30 | Nested selection |
+|---|---:|---:|---:|---:|---:|
+| Today | .5330 | .5727 | .5037 | .5464 | .5389 |
+| Tomorrow | .4640 | .4929 | .5109 | .4789 | .4511 |
+
+The selection process picked enhanced 20 and enhanced 15 for D+0, standard 20 and enhanced 10 for D+1. The paired 95% intervals for Route 30 minus control were −.029 to +.103 today and −.071 to +.134 tomorrow. Standard 30 tomorrow was −.050 to +.130. No gain is confirmed. May had no XC60 events in either test year. Months without events have null AP.
+
+The JSON report contains per-month AP and arrays of hits, events and false alerts for each outcome. Excellent means a rounded percentile of at least 90 against earlier inner predictions. The separate wn3_display entry uses WN3 route ranks. The raw comparator for tomorrow is uncalibrated WN3. The same-day tree and route comparison found 23 and 24 of 38 XC60 events, with 33 and 34 false alerts respectively. Each flagged all seven 100 km triangle days including three 120 km days. These rare events are too few to establish reliable recall.
+
+### Activate the private trial
+
+Use the original, trusted route-v1.npz with SHA-256 d3351b9fbc08ddb717de8e34a99ae04d1afb96496fd832e70e6d284ff57d4502. The archive contains private training vectors and labels. Keep it outside Git. A regenerated archive may have a different digest. The startup script checks the project, bucket and file before copying it and checks the remote digest before deploying. From a desktop with gcloud access to the existing project and the downloaded model in Downloads, run:
+
+```bash
+bash scripts/start-route-trial.sh "$HOME/Downloads/route-v1.npz"
+```
+
+This updates the daily and weekly jobs through Cloud Build. Existing schedules remain in place. Retain ROUTE_SHADOW=1 on subsequent job deployments. To disable the trial, redeploy both jobs with ROUTE_SHADOW=0 while keeping the existing learning and regional flags. No Worker change is required.
+
+The trial uses a private 12 UTC row, frozen before initialization and scored before both 18 UTC and the launch cutoff. Only published dates with finalized flight records enter weekly scores. Coverage counts eligible cycles from artifact creation, including any missing predictions. Prospective AP compares displayed percentiles to candidate percentiles, including ties. Thirty paired days, five events and 95% coverage enable review only. No trial candidate can automatically replace the live model. Check both seasons, relative gain of at least 5%, Excellent precision, rare triangle recall and the prospective results before considering a release. The separate WN3 learning policy is unchanged.
+
+### Lower-level data audit
+
+All 1,449 HRRR runs now have sampled 925 hPa temperature and winds and surface pressure. Mask levels where model surface pressure is at or below 925 hPa. At 3 and 4 PM Pacific the original Casitas ridge cell had zero usable same-day pairs. The cell one grid step south had 1,444 of 1,444. On days with recorded flights, the mean eastward wind component across those two hours exceeded 8 mph on 2/25 days with a 100 km triangle, 0/9 with a 120 km triangle and 11/41 with a 100 km free flight. These groups can overlap. This describes a pressure level at a nearby cell, not a fixed altitude or the actual time a pilot crossed Casitas. This archive is separate from the frozen challengers. Gaviota, the Santa Monica Mountains and sunset-relative lift still require additional inputs.

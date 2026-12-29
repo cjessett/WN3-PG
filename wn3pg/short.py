@@ -23,7 +23,7 @@ def predict(model, x):
     return total
 
 
-def forecast(day):
+def forecast(day,weather=None):
     with ThreadPoolExecutor(6) as pool:
         core=pool.submit(extract,day)
         fields=dict(zip(FIELDS,pool.map(lambda f:tile(day,f),FIELDS.values())))
@@ -40,6 +40,12 @@ def forecast(day):
         if not np.isfinite(x).all():
             raise ValueError('Nonfinite HRRR forecast')
         launch=5*round(predict(model['launch'],x)/5)
+        if weather is not None:
+            try:
+                from .route_knn import augment
+                weather[target]={**row,**augment(base[target],data)}
+            except Exception as exc:
+                print('Private route inputs unavailable',type(exc).__name__)
         result[target]=dict(hrrrLaunch=launch)
         if lead==0:
             result[target]['xc60']=1/(1+exp(-predict(model['xc60'],x)))
@@ -53,7 +59,7 @@ def overlay(row,cache):
         return
     if 'result' not in cache:
         cache['result']=None
-        cache['result']=forecast(init.date())
+        cache['result']=forecast(init.date(),cache.setdefault('weather',{}))
     if cache['result'] is None:
         return
     results,reference=cache['result']

@@ -17,7 +17,7 @@ GRID = [(226,462,-119.70265),(228,461,-119.62544),(231,460,-119.52255),
 FIELDS = ['850mb/UGRD','850mb/VGRD','surface/HPBL']
 
 
-def tile(day,field):
+def tile(day,field,grid=GRID):
     key=day.strftime('%Y%m%d')
     url=f'https://hrrrzarr.s3.amazonaws.com/sfc/{key}/{key}_12z_fcst.zarr/{field}/{field}/0.3.1'
     r=requests.get(url,timeout=45)
@@ -27,7 +27,7 @@ def tile(day,field):
     if not dtype:
         raise ValueError('Unexpected HRRR tile')
     cube=np.frombuffer(raw,dtype).reshape(48,150,150)
-    return np.stack([cube[:,y-450,x-150] for x,y,_ in GRID],axis=1).astype(float)
+    return np.stack([cube[:,y-450,x-150] for x,y,_ in grid],axis=1).astype(float)
 
 
 def extract(day):

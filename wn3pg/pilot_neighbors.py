@@ -13,20 +13,7 @@ from .expanded_model import trial,ap,SEASONS,iter_days
 from .regional_compare import paired_interval
 
 
-def progression(run):
-    # Hours 08 through 17 PT. These are upper winds, never 3,000 ft.
-    u,v,p=[np.asarray(run[k]) for k in ('u850','v850','pbl')]
-    speed=np.hypot(u,v)
-    light=speed<7*.44704
-    return dict(early_light=light[1:4,0:2].mean(),
-                outbound_light=light[3:6,2:5].mean(),
-                turn_light=light[5:7,4:].mean(),
-                return_light=light[7:9,2:4].mean(),
-                return_west=u[7:9,3].mean(),
-                late_depth=p[7:9,:4].min(),
-                duration=light[1:9].all(axis=1).mean(),
-                shift=float((u[1:3,0].mean()<0 or v[1:3,0].mean()<0)
-                            and v[3:6,0].mean()>0 and light[1:6,0].all()))
+from .route_knn import progression
 
 
 def neighbors(rows,lead,weather,labels,root,cutoff):

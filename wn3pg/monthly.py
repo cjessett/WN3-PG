@@ -96,6 +96,13 @@ def run(bucket, now, revision, code):
             registry.switch(bucket,0,info)
     if automatic:
         from . import learning
+        if os.getenv('ROUTE_SHADOW')=='1':
+            try:
+                from .route_shadow import weekly as route_weekly
+                info['route_trial']=route_weekly(bucket,rows,outcomes,now)
+            except Exception as exc:
+                info['route_error']=type(exc).__name__
+                print('Private route evaluation unavailable',type(exc).__name__)
         if os.getenv('REGIONAL_SHADOW')=='1':
             try:
                 from .regional_shadow import weekly

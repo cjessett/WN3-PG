@@ -58,7 +58,7 @@ def features(base,fields,solar):
     return {key:float(val) for key,val in row.items()}
 
 
-def load(root,only=None):
+def load(root,only=None,*,extend=None):
     rows={0:{},1:{}}
     skipped={}
     for path in sorted((root/'hrrr-noaa').glob('*.json')):
@@ -82,7 +82,11 @@ def load(root,only=None):
                 solar=(arrays['solar'][idx] if 'solar' in arrays else
                        np.load(folder/f'noon{lead}.npy',allow_pickle=False))
                 data={k:arrays[k][idx-4:idx+6] for k in BOUNDS}
-                rows[lead][str(target)]=features(base['days'][str(target)],data,solar)
+                run=base['days'][str(target)]
+                row=features(run,data,solar)
+                if extend:
+                    row.update(extend(run,data))
+                rows[lead][str(target)]=row
             except (KeyError,ValueError,FileNotFoundError) as exc:
                 skipped[f'{day}/d{lead}']=str(exc)
     return rows,skipped

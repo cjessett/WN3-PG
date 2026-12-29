@@ -173,7 +173,7 @@ trap 'rm -rf "$tmp"' EXIT
 # Copy only the known pilot files. No local secrets, tracks or weather enter the build.
 mkdir -p "$tmp/build/wn3pg/reference" "$tmp/seed"
 cp cloud/Dockerfile requirements-history.txt "$tmp/build/"
-cp wn3pg/{__init__,history,lower,regional,regional_shadow,regional_features,daily,monthly,learning,promotion,registry,retrain,record_shadow,outlook,operations,labels,hrrr,wn3,pilot,backfill,corridor,synoptic,wn2,wn2_range,wn2_probe,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
+cp wn3pg/{__init__,history,lower,route_knn,route_shadow,regional,regional_shadow,regional_features,daily,monthly,learning,promotion,registry,retrain,record_shadow,outlook,operations,labels,hrrr,wn3,pilot,backfill,corridor,synoptic,wn2,wn2_range,wn2_probe,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
 if [[ "$job" == wn3pg-daily ]]; then
   cp wn3pg/{short.py,short.json,regional_hrrr.py,expanded_features.py,expanded_archive.py,expanded_solar.py} "$tmp/build/wn3pg/"
   printf '\nnumcodecs>=0.14,<1\n' >> "$tmp/build/requirements-history.txt"
@@ -211,10 +211,19 @@ if [[ "$job" == wn3pg-monthly ]]; then
   env="OPENBLAS_NUM_THREADS=1,CODE_REV=$(git rev-parse HEAD),STAGE_PRIVATE=${STAGE_PRIVATE:-0}"
 fi
 if [[ "$job" == wn3pg-daily || "$job" == wn3pg-monthly ]]; then
-  env+=",AUTO_LEARN=${AUTO_LEARN:-0},REGIONAL_SHADOW=${REGIONAL_SHADOW:-0}"
+  env+=",AUTO_LEARN=${AUTO_LEARN:-0},REGIONAL_SHADOW=${REGIONAL_SHADOW:-0},ROUTE_SHADOW=${ROUTE_SHADOW:-0}"
 fi
 if [[ "$job" == wn3pg-daily ]]; then env+=",REGIONAL_ARCHIVE=1,SHORT_HRRR=${SHORT_HRRR:-1}"; fi
-tag=$(find "$tmp/build" -type f -print0 | sort -z | xargs -0 cat | sha256sum | cut -c1-16)
+tag=$(python3 - "$tmp/build" <<'PYTHON'
+import hashlib,sys
+from pathlib import Path
+h=hashlib.sha256()
+for path in sorted(Path(sys.argv[1]).rglob('*')):
+    if path.is_file():
+        h.update(path.read_bytes())
+print(h.hexdigest()[:16])
+PYTHON
+)
 image="$registry/$project/ridgecast-wn3/wn3pg-pilot:$tag"
 if ! gcloud artifacts docker images describe "$image" --project="$project" >/dev/null 2>&1; then
   if [[ "$mode" == cloud-build ]]; then

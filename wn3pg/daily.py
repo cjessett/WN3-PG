@@ -294,6 +294,12 @@ def main():
                                 row["short"]=old["short"]
                 except Exception as exc:
                     print("Using WN3 fallback",type(exc).__name__)
+            if os.getenv("ROUTE_SHADOW")=="1" and init.hour==12 and o<=1:
+                try:
+                    from .route_shadow import record
+                    record(bucket,short_cache,row)
+                except Exception as exc:
+                    print("Private route trial unavailable",type(exc).__name__)
             blob.upload_from_string(json.dumps(row,allow_nan=False),if_generation_match=0)
             days[str(day)] = display(row)
             print(day,display(row))
