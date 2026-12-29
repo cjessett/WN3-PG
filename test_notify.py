@@ -54,3 +54,13 @@ class PublicationCheck(unittest.TestCase):
         check(now,lambda path:['2026-12-29'] if path=='daily/v2/2026-12-28/published.json' else None)
         check(now,lambda path:['2026-12-29'] if '/00Z/' in path else None)
         check(now.replace(month=7),lambda path:self.fail(path))
+
+class RouteTest(unittest.TestCase):
+    def test_route(self):
+        m=dict(ap=.47,hits=2,alerts=4,triangle100=1,triangle120=0)
+        t=dict(eligible=36,available=35,days=30,events=5,review=True,triangle100=1,triangle120=1,
+               scores=dict(control=m,route_30=m,enhanced_30=m,plain_30=m))
+        r=dict(count=0,decision='hold',promoted=[],route_trial={'0':t})
+        body=summary(dict(run='weekly-2027-02-07',receipt=r,leads={}))
+        self.assertIn('Route 30 | 0.470 | 2/4 | 1/1 | 0/1',body)
+        self.assertIn('Minimum sample met for D+0',body)

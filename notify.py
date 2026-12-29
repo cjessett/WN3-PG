@@ -96,6 +96,24 @@ def summary(state):
             values=['—' if m[k] is None else f"{float(m[k]):.3f}" for k in ('public','raw','regional','hybrid')]
             status='Ready' if m['ready'] else 'Collecting'
             lines.append(f"| D+{int(lead)} | {int(m['training'])} | {status} | {int(m['days'])} | {int(m['events'])} | "+' | '.join(values)+' |')
+    if r.get('route_trial'):
+        lines+=['','#### Private HRRR neighbor trial',
+                'Results use finalized, published 12 UTC pairs. Availability includes pending flight dates.',
+                'Counts in the Excellent column are XC60 hits / all alerts. Triangle columns show hits / events.',
+                '', '| Lead | Available | Paired | XC60 days | Model | AP | Excellent | 100 km △ | 120 km △ |',
+                '|---|---:|---:|---:|---|---:|---:|---:|---:|']
+        names={'control':'Displayed','route_30':'Route 30','enhanced_30':'Route + lapse 30','plain_30':'Standard 30'}
+        for lead,t in sorted(r['route_trial'].items()):
+            for key,name in names.items():
+                m=t['scores'][key]
+                ap='—' if m['ap'] is None else f"{float(m['ap']):.3f}"
+                lines.append(f"| D+{int(lead)} | {t['available']}/{t['eligible']} | {t['days']} | {t['events']} | {name} | {ap} | "
+                             f"{m['hits']}/{m['alerts']} | {m['triangle100']}/{t['triangle100']} | {m['triangle120']}/{t['triangle120']} |")
+        ready=[f'D+{int(k)}' for k,t in r['route_trial'].items() if t['review']]
+        lines.append('\n'+('Minimum sample met for '+', '.join(ready) if ready else 'Collecting evidence')+
+                     '. No automatic promotion from this trial.')
+    if r.get('route_error'):
+        lines.append('Private HRRR neighbor trial unavailable. Check the frozen model and Cloud Run logs.')
     if r.get('regional_error'):
         lines.append('Regional trial unavailable. Check Cloud Run logs.')
     if r.get('weekly_error'):
