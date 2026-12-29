@@ -250,6 +250,16 @@ def advance(bucket, rows, labels, now, info, latest):
         from .route_shadow import review
         new['route_guard']=review(state.get('route_guard',{}),info.get('route_trial',{}))
         info['route_guard']=new['route_guard']
+    if not reset and 'hrrr' in state:
+        new['hrrr'] = state['hrrr']
+    if info.get('route_live'):
+        try:
+            from .short_learning import weekly
+            new['hrrr'],info['hrrr'] = weekly(bucket,rows,labels,now,
+                                              new.get('hrrr',{}),new.get('route_guard',{}))
+        except Exception as exc:
+            info['hrrr_error'] = type(exc).__name__
+            print('HRRR weekly update unavailable',type(exc).__name__)
     if state:
         retrain.save_once(bucket,f"{ROOT}/history/{generation}.json",retrain.encode(state))
     write(bucket,generation,new)

@@ -173,10 +173,14 @@ trap 'rm -rf "$tmp"' EXIT
 # Copy only the known pilot files. No local secrets, tracks or weather enter the build.
 mkdir -p "$tmp/build/wn3pg/reference" "$tmp/seed"
 cp cloud/Dockerfile requirements-history.txt "$tmp/build/"
-cp wn3pg/{__init__,history,lower,route_knn,route_shadow,regional,regional_shadow,regional_features,daily,monthly,learning,promotion,registry,retrain,record_shadow,outlook,operations,labels,hrrr,wn3,pilot,backfill,corridor,synoptic,wn2,wn2_range,wn2_probe,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
+cp wn3pg/{__init__,history,lower,short_learning,route_knn,route_shadow,regional,regional_shadow,regional_features,daily,monthly,learning,promotion,registry,retrain,record_shadow,outlook,operations,labels,hrrr,wn3,pilot,backfill,corridor,synoptic,wn2,wn2_range,wn2_probe,ensemble,field_cache,cloud_cache,compare,harmonize}.py "$tmp/build/wn3pg/"
 if [[ "$job" == wn3pg-daily ]]; then
   cp wn3pg/{short.py,short.json,regional_hrrr.py,expanded_features.py,expanded_archive.py,expanded_solar.py} "$tmp/build/wn3pg/"
   printf '\nnumcodecs>=0.14,<1\n' >> "$tmp/build/requirements-history.txt"
+fi
+if [[ "$job" == wn3pg-monthly ]]; then
+  cp wn3pg/short.json "$tmp/build/wn3pg/"
+  printf '\nscikit-learn==1.8.0\n' >> "$tmp/build/requirements-history.txt"
 fi
 if [[ "$job" == wn3pg-d2 ]]; then
   cp wn3pg/{regional_d2,regional_compare,regional_replay,record_replay,record_features,record_labels,weekly_replay}.py "$tmp/build/wn3pg/"

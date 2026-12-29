@@ -2,6 +2,8 @@
 
 This branch runs the Santa Barbara XC potential forecast shown on [Ridgecast](https://cjessett.github.io/ridgecast/). It asks how closely the forecast weather resembles past days with recorded cross-country flights. The ranking is experimental and does not assess flight safety.
 
+[Weekly HRRR learning](docs/retraining-runbook.md#weekly-hrrr-learning) adds finalized days to the short-range neighbor libraries and fits launch-time corrections. Each update must beat the serving version on later published forecasts.
+
 ## Deployed Santa Barbara XC ratings
 
 | Target from the 12 UTC forecast | XC rating | Previous model kept for comparison |

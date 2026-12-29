@@ -111,3 +111,24 @@ The report identifies the newly trained candidate separately from each evaluated
 Pause future evaluations with `gcloud scheduler jobs pause wn3pg-monthly --location=us-east1 --project=wn3-forecast-518402`. To revert one lead, use the current generation from above with the job's Python dependencies and authorized storage access. For example, `python -m wn3pg.learning --rollback 3 --generation GENERATION` reverts day 3 starting with the next unpinned cycle. It pauses further automatic releases. To return all leads to the original model, deploy both jobs with AUTO_LEARN=0 via `bash scripts/update-cycles.sh` and `bash scripts/start-monthly.sh`. This is the private-comparison-only mode. Do not delete archived forecasts or models.
 
 See [weekly KNN comparisons and historical results](weekly-replay.md).
+
+## Weekly HRRR learning
+
+Run this once in Cloud Shell from the updated model branch. The existing Worker, scheduler and private route archive stay in place.
+
+```bash
+cd ~/wn3pg-history
+git pull --ff-only origin work/sb-baseline
+ROUTE_LIVE=1 bash scripts/start-route-trial.sh
+```
+
+This rebuilds both jobs. The next eligible 12 UTC forecast starts recording private weather vectors and predictions under each daily row's `hrrr` key. The next scheduled Sunday job reads published rows with final checks on both flight date buckets. Historical rows without those inputs cannot be used. The original training archive, feature scaling and percentile reference remain fixed.
+
+| Component | Weekly fit | Promotion requirement |
+|---|---|---|
+| Route KNN today and standard KNN tomorrow | Append at least 15 finalized dates to the historical library, retaining 30 neighbors | XC60 average precision improves by more than 2% relative with at least five events and five negatives. Excellent alerts must retain or increase hit counts for XC60 and each 100/120 km route outcome without increasing false XC60 alerts. |
+| Launch today and tomorrow | Fit a boosted correction to the original tree estimate using at least 30 flight days | Mean absolute error against the day's 10th percentile of recorded launches improves by at least two minutes. |
+
+A build enters a fixed comparison until at least 30 later finalized pairs cover 95% of eligible recorded predictions for that component. New weekly builds wait their turn. Release decisions are independent. Each promoted model competes against its predecessor. Two consecutive qualifying losses with new pairs restore the predecessor and pause that component. The original route guard and WN3 override still take precedence over learned KNN. The fallback XC60 tree is unchanged.
+
+Inspect `hrrr` in the generation-checked automatic state for release IDs, `receipt.hrrr` for aggregate decisions and `receipt.hrrr_error` for a failed update. Models are immutable JSON objects under `wn3pg/retrain/v1/automatic/hrrr/`. Missing or corrupt versions fall back to the baseline for that field. Confirm actual publication in the GitHub training issue. A paused component requires manual review before clearing its blocked flag.

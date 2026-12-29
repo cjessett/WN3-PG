@@ -33,7 +33,7 @@ The job combines the higher raw WN3 score and the HRRR score in equal parts befo
 
 ## How a WN3 challenger earns a release
 
-The frozen HRRR neighbor libraries are evaluated separately. See [KNN rollback](retraining-runbook.md#roll-back-knn) for the short-range rules.
+The frozen HRRR libraries remain controls. [Weekly learning](retraining-runbook.md#weekly-hrrr-learning) evaluates expanded libraries and boosted launch corrections independently. See [KNN rollback](retraining-runbook.md#roll-back-knn) for the short-range rules.
 
 A **lead** is the number of days between the initialization date and target. The **incumbent** is the current model for that lead. A **challenger** is a fixed candidate evaluated alongside it. Both must predict the same target in time. Comparing a candidate with data it already trained on would overstate skill.
 

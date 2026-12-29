@@ -303,6 +303,13 @@ def main():
                         serve(bucket,short_cache,row)
                 except Exception as exc:
                     print("Private route trial unavailable",type(exc).__name__)
+            if (os.getenv("AUTO_LEARN")=="1" and os.getenv("ROUTE_LIVE")=="1"
+                    and init.hour==12 and o<=1 and "short" in row):
+                try:
+                    from .short_learning import issue
+                    issue(bucket,short_cache,row)
+                except Exception as exc:
+                    print("HRRR learning unavailable",type(exc).__name__)
             blob.upload_from_string(json.dumps(row,allow_nan=False),if_generation_match=0)
             days[str(day)] = display(row)
             print(day,display(row))
