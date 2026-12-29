@@ -70,5 +70,9 @@ def publish(init,days):
     r=requests.post('https://ridgecast-worker.cjessett.workers.dev/publish-xc',
         data=body,headers={'X-Time':stamp,'X-Signature':sig,'Content-Type':'application/json'},
         timeout=25,allow_redirects=False)
+    if r.status_code==422 and any('hybrid' in row or 'hrrrLaunch' in row for row in days.values()):
+        print('Worker rejected HRRR fields, publishing WN3 only')
+        return publish(init,{day:{k:v for k,v in row.items() if k not in ('hybrid','hrrrLaunch')}
+                             for day,row in days.items()})
     if r.status_code!=200 or r.json().get('init')!=int(init.timestamp()*1000):
         raise RuntimeError(f'XC publication failed {r.status_code}')

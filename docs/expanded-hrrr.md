@@ -58,3 +58,17 @@ The 95% intervals for the blend minus WN3 were −.075 to +.201 and −.139 to +
 | Launch mean absolute error, minutes | 54.7 | 43.6 | 52.1 | 40.8 |
 
 The route comparisons use WN3 route percentiles. Launch error compares the early end of the WN3 window and the HRRR estimate against recorded launch p10 on 158 and 152 matched days. Test launch estimates separately from the XC rating.
+
+## Serving the morning forecast
+
+The daily job uses the frozen December 28 trees for 12 UTC initializations beginning December 29. It reads NOAA Zarr forecast tiles directly. The same-day XC rating ranks the equal raw blend against the 380 historical out-of-sample blends. Tomorrow keeps its WN3 rating. WN3 always supplies best type and direction. If automatic learning replaces the underlying same-day WN3 model, the rating reverts to that model until the blend is revalidated.
+
+For both leads the launch model predicts the early takeoff time rounded to five minutes. Subsequent cycles carry the latest matching estimate forward. A missing or invalid HRRR run leaves WN3 in place. Scores are first-write and do not change after the launch cutoff. The private daily row retains the WN3 comparison in public and the HRRR addition in short. Weekly WN3 retraining does not refit these frozen trees.
+
+Deploy Ridgecast's worker first with bash automation/cloudflare/deploy-weather.sh. Then deploy the daily job with AUTO_LEARN=1 REGIONAL_SHADOW=1 bash scripts/cloud-pilot.sh daily. Set SHORT_HRRR=0 on redeploy to disable this addition. A worker that rejects the extra fields with HTTP 422 receives a WN3-only retry.
+
+To regenerate the tree export from trusted fit outputs, run the following command.
+
+```bash
+python -m wn3pg.export_short data/regional out/rawday.json ../ridgecast-data out/expanded
+```

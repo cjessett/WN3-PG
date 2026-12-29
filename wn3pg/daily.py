@@ -170,6 +170,10 @@ def ready(ds,init):
             run.max_lead_hours.load().values==np.timedelta64(360,"h"))
 
 
+def display(row):
+    return {**row["public"],**row.get("short",{}).get("fields",{})}
+
+
 def main():
     if os.getenv("CLOUD_RUN_JOB")!="wn3pg-daily":
         raise RuntimeError("Use private daily job")
@@ -203,6 +207,7 @@ def main():
             challenger = retrain.shadow(bucket,init,DIGEST,version)
     except Exception as exc:
         print("Private challenger unavailable",type(exc).__name__)
+    short_cache={}
     failed=[]
     days={}
     for o in range(8):
@@ -212,7 +217,7 @@ def main():
         blob=bucket.blob(f"{root}/d{o}.json")
         if blob.exists():
             row = json.loads(blob.download_as_bytes())
-            days[str(day)] = row["public"]
+            days[str(day)] = display(row)
             continue
         if o==0 and (init.hour==18 or now>=datetime.combine(day,datetime.min.time(),PACIFIC)+timedelta(hours=11)):
             # Keep the last pre-launch estimate on the display, never rescore it.
@@ -221,7 +226,7 @@ def main():
                     continue
                 earlier=bucket.blob(cycle_path(init.replace(hour=prior))+"/d0.json")
                 if earlier.exists():
-                    days[str(day)]=json.loads(earlier.download_as_bytes())["public"]
+                    days[str(day)]=display(json.loads(earlier.download_as_bytes()))
                     break
             continue
         try:
@@ -253,9 +258,23 @@ def main():
                 except Exception as exc:
                     print("Private comparison unavailable",type(exc).__name__)
             row["issued_utc"] = issued.isoformat()
+            if os.getenv("SHORT_HRRR")=="1" and o<=1:
+                try:
+                    from .short import overlay
+                    if init.hour==12:
+                        overlay(row,short_cache)
+                    else:
+                        prior=init.replace(hour=12)-timedelta(days=int(init.hour<12))
+                        previous=bucket.blob(cycle_path(prior)+"/d1.json")
+                        if (day-prior.date()).days==1 and previous.exists():
+                            old=json.loads(previous.download_as_bytes())
+                            if old["target"]==str(day) and "short" in old:
+                                row["short"]=old["short"]
+                except Exception as exc:
+                    print("Using WN3 fallback",type(exc).__name__)
             blob.upload_from_string(json.dumps(row,allow_nan=False),if_generation_match=0)
-            days[str(day)] = row["public"]
-            print(day,row["public"])
+            days[str(day)] = display(row)
+            print(day,display(row))
         except Exception as exc:
             print(day,type(exc).__name__)
             failed.append(o)

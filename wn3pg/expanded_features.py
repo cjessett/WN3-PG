@@ -6,7 +6,7 @@ import numpy as np
 
 from .expanded_archive import FIELDS
 from .expanded_solar import noon
-from .regional_compare import corridor
+from .regional_hrrr import corridor
 from .regional_hrrr import GRID
 
 # Approximate model surface elevations from xc-forecaster/config/points.json.

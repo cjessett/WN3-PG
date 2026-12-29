@@ -16,25 +16,7 @@ ROUTES = ('triangle100','free100')
 SEASONS = [('2025-01-01','2025-05-31'),('2025-10-01','2026-05-31')]
 
 
-def corridor(day):
-    """Six eastbound samples, 08-17 Pacific. No 700 hPa wind."""
-    u,v,pbl=(np.asarray(day[k],float) for k in ('u850','v850','pbl'))
-    if any(x.shape!=(10,6) or not np.isfinite(x).all() for x in (u,v,pbl)):
-        raise ValueError('Invalid HRRR matrix')
-    speed=np.hypot(u,v)
-    if speed.max()>=120 or pbl.min()<0 or pbl.max()>=15000:
-        raise ValueError('Implausible forecast')
-    south=(v>abs(u)) & (speed<4.4704)
-    west=(u>abs(v)) & (speed<2.68224)
-    light=speed<4.4704
-    # AGL mixing height is a proxy, not an MSL lift ceiling.
-    values=[]
-    for cells in (slice(0,1),slice(1,4),slice(4,6)):
-        for hours in (slice(1,4),slice(5,9)):
-            values.extend(a[hours,cells].mean() for a in (u,v,pbl))
-    return np.array(values+[speed[:,0].mean(),speed.max(),south.mean(),west.mean(),
-                            light.all(axis=1).mean(),pbl[4:8].mean(axis=0).min(),
-                            pbl[4,0]-pbl[1,0],speed[-3:].mean()-speed[:3].mean()])
+from .regional_hrrr import corridor
 
 
 def archive(root,lead):
