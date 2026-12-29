@@ -72,3 +72,27 @@ To regenerate the tree export from trusted fit outputs, run the following comman
 ```bash
 python -m wn3pg.export_short data/regional out/rawday.json ../ridgecast-data out/expanded
 ```
+
+## Pilot-informed neighbor experiment
+
+Run with the same inputs as the six-year replay. These commands do not affect the publisher.
+
+```bash
+python -m wn3pg.pilot_neighbors data/regional out/rawday.json ../ridgecast-data
+python -m wn3pg.casitas_probe 2026-12-06
+```
+
+Each neighbor result is a 50/50 blend with raw WN3. The weighted distance triples the contribution of standardized lapse and light-wind features to squared distance. The route variant also adds 850 hPa winds under 7 mph along the outbound and return paths, a morning directional shift indicator, afternoon eastward wind and late boundary layer depth. It does not resolve the full flying column. Each fold fits scaling and neighbors on past data only. The target remains 60 XContest points.
+
+| Lead and model | Jan–May 2025 | Oct 2025–May 2026 | Pooled AP |
+|---|---:|---:|---:|
+| Today, tree blend | .7252 | .4672 | .5330 |
+| Today, route 15 | .7731 | .4422 | .5559 |
+| Today, route 30 | .7551 | .4955 | .5727 |
+| Tomorrow, WN3 | .6422 | .4053 | .4640 |
+| Tomorrow, route 15 | .7178 | .3911 | .4929 |
+| Tomorrow, plain 30 | .7251 | .3932 | .5109 |
+
+The two 30-neighbor results were selected after comparing 18 configurations per lead. The 15-neighbor route variant had paired 95% intervals of −.049 to +.089 today and −.078 to +.144 tomorrow versus the respective controls. Test on new dates before deployment.
+
+Separately, the existing Casitas ridge cell had 3,685 ft model terrain on December 6. The probe samples one grid cell south at x=235, y=458 (2,187 ft terrain), verifies that 925 and 900 hPa bracket 3,000 ft above sea level and interpolates the horizontal wind. The 12 UTC forecast had a westward component of 7.29 mph at 3 PM and 6.99 mph at 4 PM Pacific. These are forecast components for a neighboring cell. No actual pilot position or measured wind is implied. The 3,000 ft probe is excluded from the experiment above.
