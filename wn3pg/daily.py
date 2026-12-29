@@ -298,6 +298,9 @@ def main():
                 try:
                     from .route_shadow import record
                     record(bucket,short_cache,row)
+                    if os.getenv("ROUTE_LIVE")=="1":
+                        from .route_shadow import serve
+                        serve(bucket,short_cache,row)
                 except Exception as exc:
                     print("Private route trial unavailable",type(exc).__name__)
             blob.upload_from_string(json.dumps(row,allow_nan=False),if_generation_match=0)

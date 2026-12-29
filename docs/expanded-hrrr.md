@@ -133,3 +133,15 @@ The trial uses a private 12 UTC row, frozen before initialization and scored bef
 ### Lower-level data audit
 
 All 1,449 HRRR runs now have sampled 925 hPa temperature and winds and surface pressure. Mask levels where model surface pressure is at or below 925 hPa. At 3 and 4 PM Pacific the original Casitas ridge cell had zero usable same-day pairs. The cell one grid step south had 1,444 of 1,444. On days with recorded flights, the mean eastward wind component across those two hours exceeded 8 mph on 2/25 days with a 100 km triangle, 0/9 with a 120 km triangle and 11/41 with a 100 km free flight. These groups can overlap. This describes a pressure level at a nearby cell, not a fixed altitude or the actual time a pilot crossed Casitas. This archive is separate from the frozen challengers. Gaviota, the Santa Monica Mountains and sunset-relative lift still require additional inputs.
+
+### Live KNN configuration
+
+With the trial file already installed, deploy the Ridgecast Worker that allows hybrid percentiles for leads 0 and 1. Then run the following command in this checkout.
+
+```bash
+ROUTE_LIVE=1 bash scripts/start-route-trial.sh
+```
+
+The two Cloud Run jobs use the verified private artifact. On the next eligible 12 UTC cycle, the same-day percentile uses route-weighted 30-neighbor HRRR and the next-day percentile uses standard 30-neighbor HRRR. Each is averaged equally with raw WN3 and ranked against its own 380 historical scores. The type, launch, and later leads are unchanged. Existing issued predictions remain immutable. The previous model remains recorded as control. If Cloudflare rejects tomorrow's extra field, the publisher retries without it. If a lead has an active WN3 replacement or scoring fails, serving retains the existing forecast for that lead.
+
+The weekly job reviews each lead separately with at least 30 finalized pairs, five events and 95% availability. Two consecutive qualifying reviews with new paired days and average precision more than 5% below control latch a rollback for future cycles. A failed comparison or unchanged sample cannot cause a second strike. Restoring a blocked lead requires an explicit release decision. For a manual return to the preceding models, run AUTO_LEARN=1 REGIONAL_SHADOW=1 ROUTE_SHADOW=1 ROUTE_LIVE=0 bash scripts/cloud-pilot.sh daily and repeat for monthly. Keep the live flags on future deployments if continuing the rollout.

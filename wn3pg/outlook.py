@@ -70,6 +70,13 @@ def publish(init,days):
     r=requests.post('https://ridgecast-worker.cjessett.workers.dev/publish-xc',
         data=body,headers={'X-Time':stamp,'X-Signature':sig,'Content-Type':'application/json'},
         timeout=25,allow_redirects=False)
+    if r.status_code==422:
+        from datetime import timedelta
+        tomorrow=str(init.date()+timedelta(days=1))
+        if 'hybrid' in days.get(tomorrow,{}):
+            print('Worker rejected D+1 blend, retrying with WN3 tomorrow')
+            fallback={**days,tomorrow:{k:v for k,v in days[tomorrow].items() if k!='hybrid'}}
+            return publish(init,fallback)
     if r.status_code==422 and any('hybrid' in row or 'hrrrLaunch' in row for row in days.values()):
         print('Worker rejected HRRR fields, publishing WN3 only')
         return publish(init,{day:{k:v for k,v in row.items() if k not in ('hybrid','hrrrLaunch')}

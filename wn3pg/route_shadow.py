@@ -110,3 +110,49 @@ def published(bucket,init):
     from .daily import cycle_path
     blob=bucket.blob(cycle_path(init)+'/published.json')
     return json.loads(blob.download_as_bytes()) if blob.exists() else None
+
+
+LIVE={'0':'route_30','1':'plain_30'}
+
+
+def review(previous,report):
+    """Latch rollback independently after two losing reviews with new labels."""
+    state={}
+    for lead,key in LIVE.items():
+        prior=previous.get(lead,{})
+        item=report.get(lead)
+        if prior.get('blocked') or not item or item['days']<=prior.get('days',0):
+            state[lead]=prior
+            continue
+        scores=item['scores']
+        baseline=scores['control']['ap']
+        current=scores[key]['ap']
+        losing=(item['review'] and baseline is not None and current is not None
+                and current<.95*baseline)
+        count=prior.get('losses',0)+1 if losing else 0
+        state[lead]=dict(days=item['days'],losses=count,blocked=count>=2)
+    return state
+
+
+def serve(bucket,cache,row):
+    """Overlay only the XC percentile after recording the original control."""
+    from .learning import read
+    trial=row.get('route_trial')
+    lead=str(row['offset'])
+    if (not trial or trial.get('model')!=DIGEST or lead not in LIVE or
+            row.get('served',row['model'])!=row['model']):
+        return
+    if 'release' not in cache:
+        cache['release']=read(bucket)[1]
+    state=cache['release']
+    if state.get('paused') or state.get('route_guard',{}).get(lead,{}).get('blocked'):
+        return
+    key=LIVE[lead]
+    pct=trial['scores'][key]['pct']
+    if type(pct) is not int or not 0<=pct<=100:
+        raise ValueError('Invalid short-range percentile')
+    if datetime.now(UTC)>=datetime.fromisoformat(row['cutoff']):
+        return
+    row['short']['fields']['hybrid']=pct
+    trial['selected']=key
+    print('XC selected',row['target'],key,pct,flush=True)

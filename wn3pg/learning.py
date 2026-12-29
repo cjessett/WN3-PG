@@ -246,6 +246,10 @@ def advance(bucket, rows, labels, now, info, latest):
     info.update(decision="promote" if changed else "hold",promoted=changed,
                 comparisons=decisions,policy=POLICY)
     new = dict(identity,leads=leads,run=info["run"],receipt=info)
+    if 'route_trial' in info or 'route_guard' in state:
+        from .route_shadow import review
+        new['route_guard']=review(state.get('route_guard',{}),info.get('route_trial',{}))
+        info['route_guard']=new['route_guard']
     if state:
         retrain.save_once(bucket,f"{ROOT}/history/{generation}.json",retrain.encode(state))
     write(bucket,generation,new)

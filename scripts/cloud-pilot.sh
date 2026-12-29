@@ -211,7 +211,7 @@ if [[ "$job" == wn3pg-monthly ]]; then
   env="OPENBLAS_NUM_THREADS=1,CODE_REV=$(git rev-parse HEAD),STAGE_PRIVATE=${STAGE_PRIVATE:-0}"
 fi
 if [[ "$job" == wn3pg-daily || "$job" == wn3pg-monthly ]]; then
-  env+=",AUTO_LEARN=${AUTO_LEARN:-0},REGIONAL_SHADOW=${REGIONAL_SHADOW:-0},ROUTE_SHADOW=${ROUTE_SHADOW:-0}"
+  env+=",AUTO_LEARN=${AUTO_LEARN:-0},REGIONAL_SHADOW=${REGIONAL_SHADOW:-0},ROUTE_SHADOW=${ROUTE_SHADOW:-0},ROUTE_LIVE=${ROUTE_LIVE:-0}"
 fi
 if [[ "$job" == wn3pg-daily ]]; then env+=",REGIONAL_ARCHIVE=1,SHORT_HRRR=${SHORT_HRRR:-1}"; fi
 tag=$(python3 - "$tmp/build" <<'PYTHON'

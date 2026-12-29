@@ -100,6 +100,7 @@ def run(bucket, now, revision, code):
             try:
                 from .route_shadow import weekly as route_weekly
                 info['route_trial']=route_weekly(bucket,rows,outcomes,now)
+                info['route_live']=os.getenv('ROUTE_LIVE')=='1'
             except Exception as exc:
                 info['route_error']=type(exc).__name__
                 print('Private route evaluation unavailable',type(exc).__name__)
