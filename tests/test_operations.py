@@ -39,3 +39,16 @@ class Operations(unittest.TestCase):
         self.assertEqual(g["correct_route"],1)
         self.assertEqual(g["launch_mae_minutes"],10)
         self.assertEqual(g["distance_mae_km"],50)
+
+class Recovery(unittest.TestCase):
+    def test_common_cycle(self):
+        from unittest.mock import patch
+        now=datetime(2026,12,29,0,40,tzinfo=UTC)
+        latest=daily.latest_cycle(now)
+        previous=latest-timedelta(hours=6)
+        with patch.object(daily,'ready',side_effect=lambda ds,t:t in ds):
+            self.assertEqual(daily.common_cycle([latest,previous],[previous],now),previous)
+            self.assertEqual(daily.common_cycle([latest],[latest],now),latest)
+            self.assertIsNone(daily.common_cycle([latest],[previous],now))
+            stale=[latest-timedelta(hours=24)]
+            self.assertIsNone(daily.common_cycle(stale,stale,now))

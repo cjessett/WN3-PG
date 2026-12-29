@@ -170,6 +170,18 @@ def ready(ds,init):
             run.max_lead_hours.load().values==np.timedelta64(360,"h"))
 
 
+def common_cycle(surface,air,now):
+    """Use the newest complete pair within the public feed lifetime."""
+    latest=latest_cycle(now)
+    for i in range(5):
+        candidate=latest-timedelta(hours=6*i)
+        if now-candidate>=timedelta(hours=23):
+            break
+        if all(ready(ds,candidate) for ds in (surface,air)):
+            return candidate
+    return None
+
+
 def display(row):
     return {**row["public"],**row.get("short",{}).get("fields",{})}
 
@@ -188,9 +200,19 @@ def main():
         print("Cycle already published",init)
         return
     surface,air=store(False),store(True,humidity=True)
-    if not all(ready(ds,init) for ds in (surface,air)):
+    available=common_cycle(surface,air,now)
+    if available is None:
         print("Waiting for common WN3 cycle",init)
         return
+    if available!=init:
+        print("Waiting for common WN3 cycle",init,"using",available)
+        init=available
+        start=init.date()
+        root=cycle_path(init)
+        done=bucket.blob(root+"/published.json")
+        if done.exists():
+            print("Cycle already published",init)
+            return
     raw = bucket.blob(PREFIX+"/sb-xc-v2.npz").download_as_bytes()
     if hashlib.sha256(raw).hexdigest()!=DIGEST:
         raise ValueError("Wrong model version")
