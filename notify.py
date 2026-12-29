@@ -102,13 +102,18 @@ def summary(state):
                 'Counts in the Excellent column are XC60 hits / all alerts. Triangle columns show hits / events.',
                 '', '| Lead | Available | Paired | XC60 days | Model | AP | Excellent | 100 km △ | 120 km △ |',
                 '|---|---:|---:|---:|---|---:|---:|---:|---:|']
-        names={'control':'Displayed','route_30':'Route 30','enhanced_30':'Route + lapse 30','plain_30':'Standard 30'}
+        names={'control':'Previous model' if r.get('route_live') else 'Displayed','route_30':'Route 30','enhanced_30':'Route + lapse 30','plain_30':'Standard 30'}
         for lead,t in sorted(r['route_trial'].items()):
             for key,name in names.items():
                 m=t['scores'][key]
                 ap='—' if m['ap'] is None else f"{float(m['ap']):.3f}"
                 lines.append(f"| D+{int(lead)} | {t['available']}/{t['eligible']} | {t['days']} | {t['events']} | {name} | {ap} | "
                              f"{m['hits']}/{m['alerts']} | {m['triangle100']}/{t['triangle100']} | {m['triangle120']}/{t['triangle120']} |")
+        if r.get('route_live'):
+            for lead,name in [('0','Route 30'),('1','Standard 30')]:
+                guard=r.get('route_guard',{}).get(lead,{})
+                status='Rolled back to previous model' if guard.get('blocked') else f'{name} configured'
+                lines.append(f"\nD+{lead} {status}. Consecutive losing reviews {int(guard.get('losses',0))}.")
         ready=[f'D+{int(k)}' for k,t in r['route_trial'].items() if t['review']]
         lines.append('\n'+('Minimum sample met for '+', '.join(ready) if ready else 'Collecting evidence')+
                      '. No automatic promotion from this trial.')
