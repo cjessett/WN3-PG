@@ -1,6 +1,6 @@
 # Santa Barbara short-range XC forecast
 
-This experiment asks whether a dedicated HRRR forecast improves same-day (D+0) or next-day (D+1) predictions. Ridgecast continues to serve WN3. This code runs privately and has no promotion or publication step.
+**Deployed configuration** · [Route 30 today and Standard 30 tomorrow](#live-knn-configuration). The earlier tree comparison below documents the previous rating and the launch model still in use. The offline replay does not publish forecasts.
 
 ## What goes into the model
 
@@ -61,11 +61,11 @@ The route comparisons use WN3 route percentiles. Launch error compares the early
 
 ## Serving the morning forecast
 
-The daily job uses the frozen December 28 trees for 12 UTC initializations beginning December 29. It reads NOAA Zarr forecast tiles directly. The same-day XC rating ranks the equal raw blend against the 380 historical out-of-sample blends. Tomorrow keeps its WN3 rating. WN3 always supplies best type and direction. If automatic learning replaces the underlying same-day WN3 model, the rating reverts to that model until the blend is revalidated.
+The daily job reads NOAA HRRR forecasts at 12 UTC. The previous D+0 tree blend and D+1 WN3 rating remain controls and fallbacks. The active KNN blends change only the displayed XC percentile. WN3 supplies best type and direction. If weekly learning replaces the base WN3 version for a lead, the KNN overlay steps aside for that lead.
 
 For both leads the launch model predicts the early takeoff time rounded to five minutes. Subsequent cycles carry the latest matching estimate forward. A missing or invalid HRRR run leaves WN3 in place. Scores are first-write and do not change after the launch cutoff. The private daily row retains the WN3 comparison in public and the HRRR addition in short. Weekly WN3 retraining does not refit these frozen trees.
 
-Deploy Ridgecast's worker first with bash automation/cloudflare/deploy-weather.sh. Then deploy the daily job with AUTO_LEARN=1 REGIONAL_SHADOW=1 bash scripts/cloud-pilot.sh daily. Set SHORT_HRRR=0 on redeploy to disable this addition. A worker that rejects the extra fields with HTTP 422 receives a WN3-only retry.
+For updates, follow the [live runbook](retraining-runbook.md). If an older Worker rejects tomorrow’s hybrid field, the publisher retries without that field. If the Worker rejects the remaining short-range fields, it retries with WN3 alone.
 
 To regenerate the tree export from trusted fit outputs, run the following command.
 
@@ -118,7 +118,9 @@ The selection process picked enhanced 20 and enhanced 15 for D+0, standard 20 an
 
 The JSON report contains per-month AP and arrays of hits, events and false alerts for each outcome. Excellent means a rounded percentile of at least 90 against earlier inner predictions. The separate wn3_display entry uses WN3 route ranks. The raw comparator for tomorrow is uncalibrated WN3. The same-day tree and route comparison found 23 and 24 of 38 XC60 events, with 33 and 34 false alerts respectively. Each flagged all seven 100 km triangle days including three 120 km days. These rare events are too few to establish reliable recall.
 
-### Activate the private trial
+### Private comparison only
+
+Use this setup only to stage an artifact or intentionally return to private scoring. Running it without ROUTE_LIVE=1 disables live KNN on redeployment.
 
 Use the original, trusted route-v1.npz with SHA-256 d3351b9fbc08ddb717de8e34a99ae04d1afb96496fd832e70e6d284ff57d4502. The archive contains private training vectors and labels. Keep it outside Git. A regenerated archive may have a different digest. The startup script checks the project, bucket and file before copying it and checks the remote digest before deploying. From a desktop with gcloud access to the existing project and the downloaded model in Downloads, run:
 
@@ -136,7 +138,7 @@ All 1,449 HRRR runs now have sampled 925 hPa temperature and winds and surface p
 
 ### Live KNN configuration
 
-With the trial file already installed, deploy the Ridgecast Worker that allows hybrid percentiles for leads 0 and 1. Then run the following command in this checkout.
+The rollout uses [deploy-live-knn.sh](../scripts/deploy-live-knn.sh) to update the Worker and both jobs. For a job-only update with a compatible Worker and the frozen artifact already installed, run the following command in this checkout.
 
 ```bash
 ROUTE_LIVE=1 bash scripts/start-route-trial.sh

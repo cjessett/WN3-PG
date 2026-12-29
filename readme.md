@@ -2,6 +2,20 @@
 
 This branch runs the Santa Barbara XC potential forecast shown on [Ridgecast](https://cjessett.github.io/ridgecast/). It asks how closely the forecast weather resembles past days with recorded cross-country flights. The ranking is experimental and does not assess flight safety.
 
+## Deployed Santa Barbara XC ratings
+
+| Target from the 12 UTC forecast | XC rating | Previous model kept for comparison |
+|---|---|---|
+| Today (D+0) | WN3 + route-weighted HRRR, 30 neighbors | WN3 + HRRR boosted trees |
+| Tomorrow (D+1) | WN3 + standard HRRR, 30 neighbors | WN3 |
+| D+2 through D+7 | WN3 | Unchanged |
+
+For each short-range lead, the job averages the raw WeatherNext 3 (WN3) and HRRR scores equally, then ranks the result against 380 historical forecasts for that model. The route-weighted model emphasizes wind and lapse rates along the flight path. WN3 still selects flight type and direction. The separate HRRR launch model supplies early takeoff estimates for both short leads when available.
+
+The configuration applies to new eligible 12 UTC cycles. A later update can carry an earlier estimate forward. Deployment leaves issued forecasts intact. The models remain experimental. A high rating describes XC potential and cannot establish launch safety.
+
+[Forecast details](docs/how-it-works.md) · [Validation evidence](docs/expanded-hrrr.md) · [Deployment and rollback](docs/retraining-runbook.md)
+
 ## Start here
 
 | I want to… | Open |
@@ -24,7 +38,7 @@ This branch runs the Santa Barbara XC potential forecast shown on [Ridgecast](ht
 ## A forecast from start to finish
 
 1. During October–May, the forecast job checks for a new six-hour WeatherNext 3 cycle every 30 minutes. It scores eligible dates from D+0 through D+7.
-2. For each route type, it finds 15 similar weather days and ranks the result against historical scores. Ridgecast displays the higher percentile. The 90th percentile begins Excellent. It does not imply a 90% chance of flying 100 km.
+2. For each route type, it finds 15 similar weather days and ranks the result against historical scores. Ridgecast displays the hybrid percentile when available and otherwise uses the higher WN3 route percentile. The 90th percentile begins Excellent. It does not imply a 90% chance of flying 100 km.
 3. The job stores issued forecasts privately and sends a small summary to Ridgecast. At 12 UTC it can score a challenger alongside the active model without exposing the challenger's predictions.
 4. Every Sunday at 04:17 Pacific, the training job refreshes flight labels and rebuilds candidates from the frozen baseline. Preliminary comparisons start at two days. Promotion requires finalized results at least 16 days old and passing all release checks.
 5. GitHub Actions reports decisions and checks later forecasts for use of promoted versions. Each lead can progress independently.

@@ -4,6 +4,8 @@ See [the six-year HRRR comparison](expanded-hrrr.md) for the expanded weather in
 
 The longer replay compares HRRR with WN3. A separate optional weekly trial compares a three-location HRRR/RRFS model with the forecasts served by Ridgecast. Neither can promote regional predictions.
 
+**Current deployment.** The separate [30-neighbor models](expanded-hrrr.md#live-knn-configuration) serve D+0 and D+1. The comparisons below describe earlier experiments. Avoid running legacy setup commands on the active deployment without the [live settings](retraining-runbook.md).
+
 ## Extended HRRR test
 
 We requested 1,453 NOAA 12 UTC initializations between January 2021 and December 19, 2026, covering October–May plus September 30 for October 1 forecasts. Of those, 1,449 were usable. Missing runs were January 6 and April 27, 2022, September 30, 2024 and December 1, 2026. No analysis values were substituted.

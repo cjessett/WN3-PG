@@ -6,30 +6,34 @@
 
 A flight day counts as **XC60** if at least one eligible flight scored 60 XContest points or more. Points and kilometers are different measures. Separate checks look for triangle and one-way distances of at least 100 or 120 km. The archive captures recorded flights, so turnout and upload behavior affect the outcome.
 
-The model uses separate weather features for triangle and one-way flying. For each, it finds the 15 nearest historical weather profiles using scaled distances. Closer matches receive more weight. The weighted share of XC60 days becomes a score. The model ranks that score against historical scores for the same lead, excluding each historical example from its own neighbor set when building the reference.
+The WN3 component uses separate weather features for triangle and one-way flying. For each, it finds the 15 nearest historical weather profiles using scaled distances. Closer matches receive more weight. The weighted share of XC60 days becomes a score. The model ranks that score against historical scores for the same lead, excluding each historical example from its own neighbor set when building the reference.
 
-For example, a triangle percentile of 92 and a one-way percentile of 78 give an overall rating of **Excellent**. The number 92 describes the rank of the weather score. It gives neither the expected distance nor the probability of a 100 km flight. The public fields named `triangle100` and `free100` contain percentiles. The same names in historical flight labels are yes/no outcomes.
+**Today and tomorrow** use the [deployed HRRR blends](../readme.md#deployed-santa-barbara-xc-ratings) when available. The HRRR component finds 30 similar days in the October–May archive spanning 2021–2026. Today’s distance calculation gives extra weight to lapse rates, light winds and conditions along the outbound and return legs. Tomorrow uses the standard scaled features. The current route features use 850 hPa upper winds. The separate 925 hPa analysis and 3,000 ft Casitas probe remain research inputs.
 
-| Ridgecast rating | Higher of the two percentiles |
+The job combines the higher raw WN3 score and the HRRR score in equal parts before converting the blend to a percentile. For example, WN3 route percentiles of 92 and 78 with a hybrid percentile of 84 give **Good**. Without the hybrid, 92 gives **Excellent**. Neither number is a probability of flying 100 km. The public fields `triangle100` and `free100` are route percentiles. The same names in flight labels are binary outcomes.
+
+| Ridgecast rating | Displayed percentile |
 |---|---|
 | Poor | Below 50 |
 | Marginal | 50–74 |
 | Good | 75–89 |
 | Excellent | 90 and above |
 
-**Flight type** comes from the top-scoring flight on comparable XC60 days. The archive groups free triangles, FAI triangles and explicit out-and-returns together. Free flight represents one-way travel. A mixed result means the model lacks a clear preference. Wind-based direction is an estimate. The scoring label alone cannot verify the path flown.
+**Flight type** follows the higher WN3 route percentile. The preference among comparable XC60 days breaks ties when clear. The archive groups free triangles, FAI triangles and explicit out-and-returns together. Free flight represents one-way travel. A mixed result means the model lacks a clear preference. Wind-based direction is an estimate. The scoring label alone cannot verify the path flown.
 
-**Earliest launch** uses the lower end of the historical takeoff range. Each matched flight day contributes its median takeoff time. At least five reporting days are required. The range describes pilot behavior and may miss the onset of usable lift.
+**Earliest launch** uses a separate HRRR boosted tree for each short lead. It estimates the 10th percentile of recorded takeoff times, rounded to five minutes Pacific. Later leads and missing HRRR estimates use the lower end of the historical WN3 takeoff range. Each matched flight day contributes its median takeoff time. At least five reporting days are required. The range describes pilot behavior and may miss the onset of usable lift.
 
 ## Trace a forecast
 
-1. [daily.py](../wn3pg/daily.py) looks for the latest eligible 00, 06, 12 or 18 UTC initialization. Both WeatherNext stores must be ready. The UTC initialization date plus the lead gives the target date. Weather samples use Pacific local hours.
+1. [daily.py](../wn3pg/daily.py) looks for the latest eligible 00, 06, 12 or 18 UTC initialization. Both WeatherNext stores must be ready. If the requested cycle is incomplete, the job checks earlier cycles less than 23 hours old. The UTC initialization date plus the lead gives the target date. Weather samples use Pacific local hours.
 2. Inputs include surface conditions at 08:00, 11:00 and 15:00, lower-air temperature, humidity and winds, plus larger-scale weather features. The 850–700 hPa temperature gradient remains available. The model excludes 700 hPa wind and wind shear involving that level.
 3. D+2, D+4 and D+6 use direct historical libraries when present. Otherwise each uses its own forecast weather with the adjacent libraries. For example, D+2 uses D+2 weather in the D+1 and D+3 libraries and averages the two ranks. It never averages tomorrow's weather with the weather three days out.
 4. The private archive retains forecasts as issued. The morning 12 UTC run stores rows under `wn3pg/daily/v2/YYYY-MM-DD/dN.json`. Other cycles add an hour folder such as `06Z/`. The same-day forecast stops updating at the 11 AM Pacific cutoff. A later cycle can carry forward an earlier estimate without creating another training example.
 5. [outlook.py](../wn3pg/outlook.py) sends derived forecasts to the Ridgecast Worker. A publication marker records the target dates. The reporter checks both the served model identifier and the published target before confirming use.
 
-## How a model earns a release
+## How a WN3 challenger earns a release
+
+The frozen HRRR neighbor libraries are evaluated separately. See [KNN rollback](retraining-runbook.md#roll-back-knn) for the short-range rules.
 
 A **lead** is the number of days between the initialization date and target. The **incumbent** is the current model for that lead. A **challenger** is a fixed candidate evaluated alongside it. Both must predict the same target in time. Comparing a candidate with data it already trained on would overstate skill.
 
@@ -43,7 +47,7 @@ The Sunday build starts from the original model and adds eligible direct 12 UTC 
 
 The archive can place a flight in either of two neighboring date buckets. Both require a day-15 recheck. For a January 1 target, January 1 and 2 must be checked on or after January 16 and 17 respectively. January 17 is the earliest eligible date, and the actual decision waits for a weekly run.
 
-Only the 12 UTC cycle participates in automatic promotion. A winning challenger replaces the incumbent for its lead after replay checks. Other leads can stay unchanged. [Release criteria and rollback](retraining-runbook.md#release-criteria) describe the exact checks.
+Only the 12 UTC cycle participates in automatic promotion. A winning challenger replaces the incumbent for its lead after replay checks. Other leads can stay unchanged. [Release criteria and rollback](retraining-runbook.md#wn3-challenger-release-criteria) describe the exact checks.
 
 ## Research index
 

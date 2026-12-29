@@ -28,17 +28,38 @@ Check that the current branch is `work/sb-baseline` before pulling. A successful
 - For results and reversals use [inspect and roll back](#inspect-and-roll-back).
 - For a missing email, first check issue #2. If the comment exists, check GitHub notification settings. Redeploying Cloud Run will not resend it.
 
-## Activate in the existing authenticated Cloud Shell checkout
+## Maintain the deployed KNN models
+
+The December 2026 rollout selected Route 30 for D+0 and Standard 30 for D+1. The previous D+0 boosted-tree blend and D+1 WN3 rating remain controls. The frozen artifact in private storage is separate from weekly WN3 retraining. No action is needed for a documentation update.
+
+For a full redeployment, use an authenticated desktop terminal with Node 22+, gcloud and a browser for Cloudflare. Run from **WN3-PG**, branch **work/sb-baseline**.
 
 ```bash
 cd ~/wn3pg-history
 git pull --ff-only origin work/sb-baseline
-bash scripts/start-learning.sh
+bash scripts/deploy-live-knn.sh
 ```
 
-This opt-in script deploys the two jobs with AUTO_LEARN=1. It updates the existing forecast schedule, creates or updates the retraining schedule, runs both jobs and checks configuration and private learning state. It uses the existing private model and worker identity. There is no Cloudflare change or historical weather extraction. Builds, jobs, storage reads and writes can incur charges. A previously published cycle stays immutable. New comparisons begin on a later unpublished 12Z forecast.
+The script verifies the private model digest, deploys Ridgecast’s Worker and updates both Cloud Run jobs without changing the schedules. For job-only updates use the commands below. The older start-learning and private trial scripts alone do not preserve the live settings.
 
-## Pipeline
+### Confirm actual selection
+
+After the next eligible 12 UTC cycle, check the logs for the target date and selected model.
+
+```bash
+gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="wn3pg-daily" AND textPayload:"XC selected"' --project=wn3-forecast-518402 --freshness=48h --limit=8 --format='value(timestamp,textPayload)'
+curl -fsS https://ridgecast-worker.cjessett.workers.dev/xc.json
+```
+
+Expect `route_30` and `plain_30` for the two target dates. Check for matching `hybrid` fields on the feed. The public field alone cannot distinguish KNN from the tree fallback. The private row retains the WN3 result in `public`, the display override in `short.fields` and the selected model in `route_trial.selected`. Already issued cycles stay unchanged.
+
+### Roll back KNN
+
+The weekly review evaluates each lead independently. With at least 30 finalized pairs, five XC60 events and 95% availability, two consecutive qualifying reviews with new paired days and AP more than 5% below control block the lead. The block persists until explicitly cleared. Check `route_guard` in the automatic state. A paused learning state also suppresses KNN. The WN3 promotion and rollback procedure below is separate.
+
+To disable both live overlays while retaining private comparisons, redeploy both jobs using the update commands below with `ROUTE_LIVE=0`. This preserves the HRRR launch estimates. Future cycles use the previous ratings. An existing block stays in force even after turning the flag back on.
+
+## Weekly WN3 pipeline
 
 1. R1 reads the 12Z archive, checks original forecasts against the frozen baseline, pins a Ridgecast data commit, and reconciles new and corrected flight outcomes. Only direct pre-11 AM Pacific issuances from December 22, 2026 onward with two calendar days for uploads can extend training. Missing labels are excluded. A checked day with no recorded flights is a provisional recorded-activity zero until late claims are reconciled. Training and preliminary reporting can use day-two labels. Release decisions exclude them. Reuse the original fitted transforms.
 2. R2 appends one eligible example per date and lead to a fresh copy of the original bundle every week. Keep the 15-neighbor approach, independent route vectors and launch and route labels. Refitting from the original avoids adding the same day twice. Blended offsets still use their neighboring libraries when a dedicated one is unavailable.
@@ -47,7 +68,7 @@ This opt-in script deploys the two jobs with AUTO_LEARN=1. It updates the existi
 5. R5 trains every Sunday at 04:17 Pacific using the existing wn3pg-monthly job. A completed weekly window skips the GitHub lookup, rebuild and evaluation. During migration, a prior run with the same Sunday start counts as completed. Activation immediately runs the current window once. The window opens at midnight Pacific on its first Sunday. Training has a 30-minute timeout and no publishing secret. The forecast job continues checking for new cycles every 30 minutes from October through May. New builds wait while a frozen comparison is collecting evidence. The private shadow and record screen never enter the public payload.
 6. R6 includes local tests for a clean win, tie, data gap, rare-flight regression, late issuance, corruption, stale writes, weekly replay and rollback. Check deployed versions and current results in the live system. Tests cannot establish future performance.
 
-## Release criteria
+## WN3 challenger release criteria
 
 At Excellent (90th percentile), require at least ten recorded 100 km events for each route class per lead. For each class, the lower endpoint of the paired 95% bootstrap interval on the recall difference must be positive. Precision cannot decrease. Require at least one 120 km event per class and no loss in hits or precision at that distance. Require nondecreasing XC60 average precision, route accuracy and launch coverage and no increase in early launch error. The additional flight-day report is diagnostic. No forecast improvement is inferred from training data. These conservative checks may take several seasons, especially for triangles. The intervals are diagnostics under repeated weekly review, not a guarantee of future skill.
 
@@ -56,8 +77,9 @@ At Excellent (90th percentile), require at least ten recorded 100 km events for 
 ```bash
 cd ~/wn3pg-history
 git pull --ff-only origin work/sb-baseline
-AUTO_LEARN=1 STAGE_PRIVATE=1 bash scripts/cloud-pilot.sh monthly
-AUTO_LEARN=1 bash scripts/cloud-pilot.sh daily
+export AUTO_LEARN=1 REGIONAL_SHADOW=1 SHORT_HRRR=1 ROUTE_SHADOW=1 ROUTE_LIVE=1
+STAGE_PRIVATE=1 bash scripts/cloud-pilot.sh monthly
+bash scripts/cloud-pilot.sh daily
 ```
 
 For a training-only change, run through the monthly command and omit the daily command. For shared forecast and training code, update both. Keep AUTO_LEARN enabled on both jobs to retain automatic learning. A reporting-only change on main needs neither command.
