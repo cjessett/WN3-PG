@@ -26,6 +26,23 @@ D+0 means the initialization date. D+3 means three days later. A paired day requ
 
 In the performance table, **2/3 (1)** means two hits in three recorded event days and one false alert. Compare base and candidate for the same lead, distance and status. Route accuracy measures the share of correct flight types on XC60 days. Launch MAE is the mean absolute error in minutes. Preliminary metrics cover 100 km. Final comparisons include 100 and 120 km. Earlier reports may lack newer fields.
 
+## Read the short-range comparison
+
+The **Private HRRR neighbor trial** table compares the live configuration with the previous ratings and other experiments. A weekly WN3 **hold** can coexist with live KNN. The WN3 promotion decision and the KNN rollback check are independent.
+
+| Row | Today (D+0) | Tomorrow (D+1) |
+|---|---|---|
+| Previous model | WN3 + HRRR boosted trees | WN3 |
+| Route 30 | Selected | Comparison |
+| Standard 30 | Comparison | Selected |
+| Route + lapse 30 | Comparison | Comparison |
+
+**Available** counts timely predictions over eligible cycles, including days awaiting flight data. **Paired** counts published dates with finalized outcomes. **AP** measures how well the displayed percentiles rank days with a recorded flight of at least 60 XContest points. Higher is better. **Excellent** shows XC60 hits divided by all Excellent alerts. The triangle columns divide hits by recorded events instead. For example, 7/7 means every recorded event was flagged, even if other alerts were false.
+
+Once a lead has 30 finalized pairs, five events and 95% availability, two consecutive qualifying reviews with new pairs and AP more than 5% below its previous model trigger rollback for that lead. A blocked lead stays blocked. A configured model can still miss an individual cycle. [Check actual selection and fallback](https://github.com/cjessett/WN3-PG/blob/work/sb-baseline/docs/retraining-runbook.md#confirm-actual-selection) before diagnosing a forecast.
+
+The [publication check](../check_publication.py) fails the scheduled workflow during October–May if it cannot find a completed XC publication from the last 21 hours. Check Actions directly for this warning. It does not send an issue comment by itself.
+
 ## When to expect a comment
 
 [The workflow](../.github/workflows/training.yml) runs on main at minute 37 every three hours UTC, or manually through **Run workflow**. The Sunday job is scheduled for 04:17 Pacific. Results appear on a later successful poll. Polling does not retrain the model.

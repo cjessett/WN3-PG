@@ -1,8 +1,22 @@
 # WN3-PG · Santa Barbara cross-country paragliding
 
-WN3-PG uses WeatherNext 3 forecasts and recorded Santa Barbara flights to rank days for cross-country (XC) flying. [Ridgecast](https://cjessett.github.io/ridgecast/) displays the results. A high rank describes historical XC potential. It cannot tell you whether launching is safe.
+WN3-PG uses WeatherNext 3 and HRRR forecasts and recorded Santa Barbara flights to rank days for cross-country (XC) flying. [Ridgecast](https://cjessett.github.io/ridgecast/) displays the results. A high rank describes historical XC potential. It cannot tell you whether launching is safe.
 
 **Looking for the model? Open [work/sb-baseline](https://github.com/cjessett/WN3-PG/tree/work/sb-baseline).** This default branch runs the reporting workflow.
+
+## Deployed Santa Barbara XC ratings
+
+| Target from the 12 UTC forecast | XC rating | Previous model kept for comparison |
+|---|---|---|
+| Today (D+0) | WN3 + route-weighted HRRR, 30 neighbors | WN3 + HRRR boosted trees |
+| Tomorrow (D+1) | WN3 + standard HRRR, 30 neighbors | WN3 |
+| D+2 through D+7 | WN3 | Unchanged |
+
+For each short-range lead, the job averages the raw WeatherNext 3 (WN3) and HRRR scores equally, then ranks the result against 380 historical forecasts for that model. The route-weighted model emphasizes wind and lapse rates along the flight path. WN3 still selects flight type and direction. The separate HRRR launch model supplies early takeoff estimates for both short leads when available.
+
+The configuration applies to new eligible 12 UTC cycles. A later update can carry an earlier estimate forward. Deployment leaves issued forecasts intact. The models remain experimental. A high rating describes XC potential and cannot establish launch safety.
+
+[Forecast details](https://github.com/cjessett/WN3-PG/blob/work/sb-baseline/docs/how-it-works.md) · [Validation evidence](https://github.com/cjessett/WN3-PG/blob/work/sb-baseline/docs/expanded-hrrr.md) · [Weekly report glossary](docs/notifications.md)
 
 ## Which branch should I use?
 
