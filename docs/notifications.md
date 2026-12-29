@@ -28,7 +28,7 @@ In the performance table, **2/3 (1)** means two hits in three recorded event day
 
 ## Read the short-range comparison
 
-The **Private HRRR neighbor trial** table compares the live configuration with the previous ratings and other experiments. A weekly WN3 **hold** can coexist with live KNN. The WN3 promotion decision and the KNN rollback check are independent.
+The **Private HRRR neighbor trial** table compares the original frozen KNN configuration with the previous ratings and other experiments. A weekly WN3 **hold** can coexist with live KNN. The WN3 promotion decision and the KNN rollback check are independent.
 
 | Row | Today (D+0) | Tomorrow (D+1) |
 |---|---|---|
@@ -69,3 +69,11 @@ bash /tmp/wn3pg-setup-notifications.sh
 ```
 
 After permissions propagate, run the workflow on main. For local report development use `python3 -m unittest test_notify`. Running the reporter itself requires the Actions environment and can post a public comment.
+
+## HRRR automatic learning
+
+The weekly issue has four independent decisions for today’s route-weighted KNN, tomorrow’s standard KNN and the two launch corrections. The heading describes WN3 only. The private neighbor experiment still compares frozen models separately.
+
+The latest flight is the newest finalized day with a recorded flight in the weekly training data. KNN also counts covered no-flight days. A fixed challenger can be older than the newest weekly build. AP measures how well the rating ranks days with a flight scoring at least 60 points. Higher is better. Launch MAE is average absolute error in minutes. Lower is better.
+
+A promotion selects a model for a future eligible forecast. A separate confirmation requires a matching version in a published 12 UTC row. See the [release criteria and rollback procedure](https://github.com/cjessett/WN3-PG/blob/work/sb-baseline/docs/retraining-runbook.md#weekly-hrrr-learning).

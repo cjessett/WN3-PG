@@ -36,6 +36,10 @@ def reader():
     return get
 
 
+HRRR = {'knn0':'Route KNN D+0','knn1':'Standard KNN D+1',
+        'launch0':'Launch D+0','launch1':'Launch D+1'}
+
+
 def summary(state):
     r = state['receipt']
     latest = r.get("latest_training_flight","Unavailable in older report") or "None beyond baseline"
@@ -117,6 +121,29 @@ def summary(state):
         ready=[f'D+{int(k)}' for k,t in r['route_trial'].items() if t['review']]
         lines.append('\n'+('Minimum sample met for '+', '.join(ready) if ready else 'Collecting evidence')+
                      '. No automatic promotion from this trial.')
+    if r.get('hrrr'):
+        lines += ['', '#### HRRR automatic learning',
+                  'The headline decision covers WN3. Each HRRR row has its own decision. '
+                  'Weekly builds can include newer dates than the frozen challenger.',
+                  'Higher average precision (AP) and lower launch error (MAE) are better.',
+                  '', '| Model | New rows beyond baseline | Latest flight | Paired / eligible | Current → trial | Decision |',
+                  '|---|---:|---|---:|---|---|']
+        for name,label in HRRR.items():
+            item = r['hrrr'].get(name,{})
+            t = item.get('trial',{})
+            metric = 'AP' if name.startswith('knn') else 'MAE min'
+            score = (f"{t['current']:.3f} → {t['challenger']:.3f} {metric}"
+                     if 'current' in t else '—')
+            decision = item.get('decision','unavailable')
+            if decision == 'collecting' and not item.get('pending'):
+                decision = 'waiting for training data'
+            lines.append(f"| {label} | {item.get('count',0)} | {item.get('flight') or '—'} | "
+                         f"{t.get('days',0)}/{t.get('eligible',0)} | {score} | {decision} |")
+            prior = item.get('prior',{})
+            if item.get('decision') == 'rollback':
+                lines[-1] = lines[-1].replace('rollback |', f"rollback ({prior['current']:.3f} → {prior['challenger']:.3f}) |")
+    if r.get('hrrr_error'):
+        lines.append('HRRR weekly update failed. Check Cloud Run logs.')
     if r.get('route_error'):
         lines.append('Private HRRR neighbor trial unavailable. Check the frozen model and Cloud Run logs.')
     if r.get('regional_error'):
@@ -143,15 +170,30 @@ def events(state, now, get, seen):
             key='live-'+lead+'-'+hashlib.sha256(slot['active'].encode()).hexdigest()[:16]
             if key not in seen:
                 pending[lead]=key
+    short_pending = {}
+    for name,label in HRRR.items():
+        slot = state.get('hrrr',{}).get(name,{})
+        if 'active' in slot:
+            key = 'hrrr-'+name+'-'+hashlib.sha256(slot['active_at'].encode()).hexdigest()[:16]
+            if key not in seen:
+                short_pending[name] = key
     cycle=now.replace(hour=now.hour//6*6,minute=0,second=0,microsecond=0)
     for i in range(8):
-        if not pending:
+        if not pending and not short_pending:
             break
         init=cycle-timedelta(hours=i*6)
         root=f'daily/v2/{init.date()}/'+('' if init.hour==12 else f'{init.hour:02d}Z/')
         published=get(root+'published.json')
         if not published:
             continue
+        if init.hour == 12:
+            for name in list(short_pending):
+                slot = state['hrrr'][name]
+                row = get(root+'d'+name[-1]+'.json') or {}
+                audit = row.get('hrrr',{}).get('models',{}).get(name[:-1],{})
+                if (init > datetime.fromisoformat(slot['active_at']) and
+                        row.get('target') in published and audit.get('served') == slot['active']):
+                    yield short_pending.pop(name),f"✅ {HRRR[name]} confirmed in published forecast for {row['target']}."
         for lead in list(pending):
             row=get(root+'d'+str(int(lead))+'.json') or {}
             if row.get('target') in published and row.get('served')==state['leads'][lead]['active']:

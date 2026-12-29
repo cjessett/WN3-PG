@@ -64,3 +64,19 @@ class RouteTest(unittest.TestCase):
         body=summary(dict(run='weekly-2027-02-07',receipt=r,leads={}))
         self.assertIn('Route 30 | 0.470 | 2/4 | 1/1 | 0/1',body)
         self.assertIn('Minimum sample met for D+0',body)
+
+class ShortReport(unittest.TestCase):
+    def test_aggregate_and_confirmation(self):
+        state=dict(run='weekly-2027-01-03',leads={},receipt=dict(count=0,decision='hold',
+            hrrr=dict(knn0=dict(count=42,flight='2026-12-10',decision='promote',
+            trial=dict(days=30,current=.4,challenger=.5)))),
+            hrrr=dict(knn0=dict(active='private',active_at='2027-01-03T12:17:00+00:00')))
+        self.assertIn('0.400 → 0.500 AP',summary(state))
+        self.assertIn('2026-12-10',summary(state))
+        def get(path):
+            if path.endswith('published.json'):
+                return ['2027-01-04']
+            return dict(target='2027-01-04',hrrr=dict(models=dict(knn=dict(served='private'))))
+        notes=list(events(state,datetime(2027,1,4,16,tzinfo=timezone.utc),get,set()))
+        self.assertIn('Route KNN D+0 confirmed',notes[-1][1])
+        self.assertNotIn('private',str(notes))
