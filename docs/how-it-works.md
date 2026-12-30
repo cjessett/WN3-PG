@@ -77,7 +77,7 @@ Start with the question you want to answer. Historical reports describe the expe
 | Question | Evidence |
 |---|---|
 | What was originally proposed? | [Original model plan](https://github.com/cjessett/WN3-PG/blob/561d5d51687d9f89b77d9386198b90019f8608eb/readme.md) and [task history](../TASKS.md) |
-| What did local tracks and historical weather show? | [IGC audit](V2.md), [baseline](baseline.md), [launch replay](launch-replay.md) |
+| What did local tracks and historical weather show? | [IGC ranking experiment](igc-replay.md), [IGC audit](V2.md), [baseline](baseline.md), [launch replay](launch-replay.md) |
 | How was WeatherNext obtained and checked? | [Point history](wn3-history.md), [cloud pilot](cloud-pilot.md), [validation](wn3-validation.md) |
 | Why this ranking model? | [Lower atmosphere](lower-replay.md), [model selection](daily-selection.md), [wind trial](wind-upgrade.md), [outcome trials](outcome-replay.md) |
 | What about exceptional days? | [Record labels](record-labels.md), [replay](record-replay.md), [private experiment](record-shadow.md). No public record badge follows automatically from a high percentile. |
