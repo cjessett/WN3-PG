@@ -4,6 +4,8 @@ This branch runs the Santa Barbara XC potential forecast shown on [Ridgecast](ht
 
 [Weekly HRRR learning](docs/retraining-runbook.md#weekly-hrrr-learning) adds finalized days to the short-range neighbor libraries and fits launch-time corrections. Each update must beat the serving version on later published forecasts.
 
+[Production models by output, architecture and weather source](docs/how-it-works.md#production-models)
+
 ## Deployed Santa Barbara XC ratings
 
 | Target from the 12 UTC forecast | XC rating | Previous model kept for comparison |

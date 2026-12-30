@@ -2,6 +2,27 @@
 
 [Model home](../readme.md) · [Operations](retraining-runbook.md) · [Weekly reports](https://github.com/cjessett/WN3-PG/blob/main/docs/notifications.md)
 
+## Production models
+
+The IDs follow the [original model plan](https://github.com/cjessett/WN3-PG/blob/561d5d51687d9f89b77d9386198b90019f8608eb/readme.md). D+0 means today in Santa Barbara, D+1 means tomorrow. The short-range models run on eligible 12 UTC forecasts. Later updates can carry an earlier estimate forward.
+
+| ID | Ridgecast output | Architecture | Weather source |
+|---|---|---|---|
+| M1a | XC percentile and rating today | Route-weighted 30-neighbor HRRR model. Average its raw score with the stronger WN3 route score, then rank the blend. | HRRR + WN3 |
+| M1b | XC percentile and rating tomorrow | Standard 30-neighbor HRRR model using scaled features. Same 50/50 blend and ranking procedure as M1a. | HRRR + WN3 |
+| M1c | XC percentile and rating D+2 through D+7, plus short-range baseline | Two distance-weighted 15-neighbor models, one per route type. Use the higher route percentile. | WN3 |
+| M2 | Recommended flight type and one-way direction | Compare the two WN3 route percentiles. Use weighted historical route preferences to break ties. Estimate east or west from wind. | WN3 |
+| M4a | Earliest launch today and tomorrow | Separate gradient-boosted regression trees for each lead estimate the 10th percentile of recorded takeoffs. | HRRR |
+| M4b | Earliest launch D+2 through D+7 or when HRRR is missing | Use the lower end of the historical takeoff range from similar days. Require at least five days with launch times. | WN3 |
+| M5 | Top of usable lift in feet MSL | Estimate the atmospheric ceiling and find where the modeled thermal core weakens to 1.2 m/s. | WN3 and individual forecast models |
+| M6 | Peak gross thermal strength in m/s | Estimate convective velocity from solar heating, temperature and available lift depth. | WN3 and individual forecast models |
+
+**M3, potential XC distance, was retired.** Ridgecast displays an XC percentile and quality tier. The 100 km and 120 km thresholds remain validation measures.
+
+M1 and M2 use k-nearest neighbors (KNN). The HRRR blend changes the displayed rating while WN3 determines flight type. The original same-day HRRR boosted-tree blend remains a fallback. M5 and M6 are physics calculations that refresh with the weather. Weekly flight-based training applies to the XC and launch models.
+
+[WN3 scoring](../wn3pg/outlook.py) · [HRRR blends](../wn3pg/route_shadow.py) · [Launch and fallback](../wn3pg/short.py) · [Lift calculations](https://github.com/cjessett/ridgecast/tree/main/src) · [Weekly release rules](retraining-runbook.md)
+
 ## What the rating measures
 
 A flight day counts as **XC60** if at least one eligible flight scored 60 XContest points or more. Points and kilometers are different measures. Separate checks look for triangle and one-way distances of at least 100 or 120 km. The archive captures recorded flights, so turnout and upload behavior affect the outcome.
