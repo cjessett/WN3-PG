@@ -6,6 +6,8 @@ WN3-PG uses WeatherNext 3 and HRRR forecasts and recorded Santa Barbara flights 
 
 [Weekly HRRR learning reports](docs/notifications.md#hrrr-automatic-learning) track the two short-range XC ratings and both launch estimates independently of WN3.
 
+[Production models by output, architecture and weather source](https://github.com/cjessett/WN3-PG/blob/work/sb-baseline/docs/how-it-works.md#production-models)
+
 ## Deployed Santa Barbara XC ratings
 
 | Target from the 12 UTC forecast | XC rating | Previous model kept for comparison |
